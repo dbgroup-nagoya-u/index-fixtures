@@ -191,7 +191,7 @@ class IndexMultiThreadFixture : public testing::Test
       const bool expect_success,
       const uint32_t expected_val)
   {
-    if (!HasRead<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasRead || HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -236,9 +236,9 @@ class IndexMultiThreadFixture : public testing::Test
           }
           for (; iter; ++iter, ++id) {
             if (HasFailure()) return;
-            const auto& [key, payload] = *iter;
+            const auto& [key, _] = *iter;
             ASSERT_TRUE(Equal<Comp>(key, keys[id])) << "[Scan: key]";
-            ASSERT_EQ(payload, expected_val) << "[Scan: payload]";
+            ASSERT_EQ(GetPayloadValue<Payload>(iter), expected_val) << "[Scan: payload]";
           }
           if constexpr (!kDisableScanVerifyTest) {
             ASSERT_TRUE(iter.VerifySnapshot()) << "[Scan: snapshot read]";
@@ -276,9 +276,9 @@ class IndexMultiThreadFixture : public testing::Test
           }
           for (; iter; ++iter, --id) {
             if (HasFailure()) return;
-            const auto& [key, payload] = *iter;
+            const auto& [key, _] = *iter;
             ASSERT_TRUE(Equal<Comp>(key, keys[id])) << "[ScanBackward: key]";
-            ASSERT_EQ(payload, expected_val) << "[ScanBackward: payload]";
+            ASSERT_EQ(GetPayloadValue<Payload>(iter), expected_val) << "[ScanBackward: payload]";
           }
           if constexpr (!kDisableScanVerifyTest) {
             ASSERT_TRUE(iter.VerifySnapshot()) << "[ScanBackward: snapshot read]";
@@ -298,7 +298,7 @@ class IndexMultiThreadFixture : public testing::Test
   void
   VerifyWrite()
   {
-    if (!HasWrite<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasWrite || HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -319,7 +319,7 @@ class IndexMultiThreadFixture : public testing::Test
   VerifyUpsert(  //
       const uint32_t expected_val)
   {
-    if (!HasUpsert<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasUpsert || HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -344,7 +344,7 @@ class IndexMultiThreadFixture : public testing::Test
   VerifyInsert(  //
       const uint32_t expected_val)
   {
-    if (!HasInsert<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasInsert || HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -370,7 +370,7 @@ class IndexMultiThreadFixture : public testing::Test
       const bool expect_success,
       const uint32_t max_expected_val)
   {
-    if (!HasUpdate<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasUpdate || HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -399,7 +399,7 @@ class IndexMultiThreadFixture : public testing::Test
   VerifyDelete(  //
       const uint32_t expected_val)
   {
-    if (!HasDelete<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasDelete || HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -430,8 +430,8 @@ class IndexMultiThreadFixture : public testing::Test
       const bool with_delete,
       const AccessPattern pattern)
   {
-    if (!HasWrite<Index, Key, Payload>()                        //
-        || (with_delete && !HasDelete<Index, Key, Payload>()))  //
+    if (!IndexWrapper_t::kHasWrite                        //
+        || (with_delete && !IndexWrapper_t::kHasDelete))  //
     {
       GTEST_SKIP();
     }
@@ -464,8 +464,8 @@ class IndexMultiThreadFixture : public testing::Test
       const bool with_delete,
       const AccessPattern pattern)
   {
-    if (!HasUpsert<Index, Key, Payload>()                       //
-        || (with_delete && !HasDelete<Index, Key, Payload>()))  //
+    if (!IndexWrapper_t::kHasUpsert                       //
+        || (with_delete && !IndexWrapper_t::kHasDelete))  //
     {
       GTEST_SKIP();
     }
@@ -498,8 +498,8 @@ class IndexMultiThreadFixture : public testing::Test
       const bool with_delete,
       const AccessPattern pattern)
   {
-    if (!HasInsert<Index, Key, Payload>()                       //
-        || (with_delete && !HasDelete<Index, Key, Payload>()))  //
+    if (!IndexWrapper_t::kHasInsert                       //
+        || (with_delete && !IndexWrapper_t::kHasDelete))  //
     {
       GTEST_SKIP();
     }
@@ -529,9 +529,9 @@ class IndexMultiThreadFixture : public testing::Test
       const bool with_delete,
       const AccessPattern pattern)
   {
-    if (!HasUpdate<Index, Key, Payload>()                       //
-        || (with_write && !HasWrite<Index, Key, Payload>())     //
-        || (with_delete && !HasDelete<Index, Key, Payload>()))  //
+    if (!IndexWrapper_t::kHasUpdate                       //
+        || (with_write && !IndexWrapper_t::kHasWrite)     //
+        || (with_delete && !IndexWrapper_t::kHasDelete))  //
     {
       GTEST_SKIP();
     }
@@ -563,8 +563,8 @@ class IndexMultiThreadFixture : public testing::Test
       const bool with_delete,
       const AccessPattern pattern)
   {
-    if (!HasDelete<Index, Key, Payload>()                     //
-        || (with_write && !HasWrite<Index, Key, Payload>()))  //
+    if (!IndexWrapper_t::kHasDelete                     //
+        || (with_write && !IndexWrapper_t::kHasWrite))  //
     {
       GTEST_SKIP();
     }
@@ -598,9 +598,9 @@ class IndexMultiThreadFixture : public testing::Test
     constexpr size_t kMaxVal = kRepeatNum * kWorkerNum;
     std::atomic_size_t counter{};
 
-    if (!HasWrite<Index, Key, Payload>()      //
-        || !HasDelete<Index, Key, Payload>()  //
-        || !HasScan<Index, Key, Payload>())   //
+    if (!IndexWrapper_t::kHasWrite           //
+        || !IndexWrapper_t::kHasDelete       //
+        || !HasScan<Index, Key, Payload>())  //
     {
       GTEST_SKIP();
     }
@@ -613,7 +613,7 @@ class IndexMultiThreadFixture : public testing::Test
         if (w_id >= kScanThread) {
           auto&& iter = index_->Scan(id);
           for (size_t i = 0; iter && i < kScanSize; ++iter, ++i) {
-            const auto& [_, val] = *iter;
+            const auto& val = GetPayloadValue<Payload>(iter);
             ASSERT_GE(val, 0) << "[Scan: read value]";
             ASSERT_LE(val, kMaxVal) << "[Scan: read value]";
             if (HasFailure() || counter >= kScanThread) return;
@@ -650,12 +650,12 @@ class IndexMultiThreadFixture : public testing::Test
       const WriteOperation write_ops,
       const AccessPattern pattern)
   {
-    if (!HasBulkload<Index, Key, Payload>()                              //
-        || (write_ops == kWrite && !HasWrite<Index, Key, Payload>())     //
-        || (write_ops == kUpsert && !HasUpsert<Index, Key, Payload>())   //
-        || (write_ops == kInsert && !HasInsert<Index, Key, Payload>())   //
-        || (write_ops == kUpdate && !HasUpdate<Index, Key, Payload>())   //
-        || (write_ops == kDelete && !HasDelete<Index, Key, Payload>()))  //
+    if (!HasBulkload<Index, Key, Payload>()                        //
+        || (write_ops == kWrite && !IndexWrapper_t::kHasWrite)     //
+        || (write_ops == kUpsert && !IndexWrapper_t::kHasUpsert)   //
+        || (write_ops == kInsert && !IndexWrapper_t::kHasInsert)   //
+        || (write_ops == kUpdate && !IndexWrapper_t::kHasUpdate)   //
+        || (write_ops == kDelete && !IndexWrapper_t::kHasDelete))  //
     {
       GTEST_SKIP();
     }

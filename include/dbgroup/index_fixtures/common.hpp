@@ -25,6 +25,8 @@
 #include <cstring>
 #include <functional>
 #include <iostream>
+#include <limits>
+#include <random>
 #include <type_traits>
 #include <vector>
 
@@ -81,6 +83,12 @@ constexpr size_t kWorkerNum = kThreadNum * kNodeNum;
 constexpr size_t kVarDataLength = (DBGROUP_TEST_MAX_VARLEN_DATA_SIZE);
 
 constexpr int32_t kPadNum = kVarDataLength / 10;
+
+/// @brief The length of headers (a value and a length) in variable-length payloads.
+constexpr size_t kVarPayHeaderLen = 2 * sizeof(uint64_t);
+
+/// @brief A value for indicating broken variable-length payloads.
+constexpr uint64_t kBrokenPayload = std::numeric_limits<uint64_t>::max();
 
 constexpr bool kExpectSuccess = true;
 
@@ -141,6 +149,20 @@ struct DummyIter {
   constexpr void
   operator++() const
   {
+  }
+
+  [[nodiscard]] constexpr auto
+  GetPayload() const noexcept  //
+      -> Payload
+  {
+    return Payload{};
+  }
+
+  [[nodiscard]] constexpr auto
+  GetPayloadLength() const noexcept  //
+      -> size_t
+  {
+    return 0;
   }
 
   constexpr void
@@ -317,9 +339,82 @@ struct Var {
   };
 };
 
+struct VarPay {
+  using Data = std::byte*;
+  using Comp = std::less<Data>;
+};
+
 /*############################################################################*
  * Global utility functions
  *############################################################################*/
+
+/**
+ * @brief Encode a value into a variable-length payload with a random length.
+ *
+ * @param val A value to be encoded.
+ * @param buf A destination buffer of `kVarDataLength` bytes.
+ * @return The length of an encoded payload.
+ */
+inline auto
+EncodeVarPayload(  //
+    const uint64_t val,
+    std::byte* buf)  //
+    -> size_t
+{
+  thread_local std::mt19937_64 rand_engine{std::random_device{}()};
+  const uint64_t len = kVarPayHeaderLen + (rand_engine() % (kVarDataLength - kVarPayHeaderLen + 1));
+  std::memcpy(buf, &val, sizeof(uint64_t));
+  std::memcpy(buf + sizeof(uint64_t), &len, sizeof(uint64_t));
+  for (size_t i = kVarPayHeaderLen; i < len; ++i) {
+    buf[i] = static_cast<std::byte>(val + i);
+  }
+  return len;
+}
+
+/**
+ * @brief Decode a value from a variable-length payload.
+ *
+ * @param buf An encoded payload.
+ * @param len The length of an encoded payload.
+ * @return A decoded value or `kBrokenPayload` if a payload is broken.
+ */
+inline auto
+DecodeVarPayload(  //
+    const std::byte* buf,
+    const size_t len)  //
+    -> uint64_t
+{
+  if (len < kVarPayHeaderLen || len > kVarDataLength) return kBrokenPayload;
+
+  uint64_t val{};
+  uint64_t enc_len{};
+  std::memcpy(&val, buf, sizeof(uint64_t));
+  std::memcpy(&enc_len, buf + sizeof(uint64_t), sizeof(uint64_t));
+  if (enc_len != len) return kBrokenPayload;
+  for (size_t i = kVarPayHeaderLen; i < len; ++i) {
+    if (buf[i] != static_cast<std::byte>(val + i)) return kBrokenPayload;
+  }
+  return val;
+}
+
+/**
+ * @tparam Payload A payload class.
+ * @tparam Iter An iterator class.
+ * @param iter An iterator.
+ * @return A payload value indicated by a given iterator.
+ */
+template <class Payload, class Iter>
+auto
+GetPayloadValue(  //
+    const Iter& iter)
+{
+  if constexpr (IsVarLenData<Payload>()) {
+    return DecodeVarPayload(std::bit_cast<const std::byte*>(iter.GetPayload()),
+                            iter.GetPayloadLength());
+  } else {
+    return iter.GetPayload();
+  }
+}
 
 template <class T>
 auto
@@ -408,14 +503,53 @@ ReleaseTestData(  //
   }
 }
 
+/**
+ * @brief Merge payloads by adding their values (for the legacy APIs).
+ *
+ * @tparam T A payload class.
+ * @param lhs The current payload.
+ * @param rhs A given payload.
+ * @return A merged payload.
+ */
 template <class T>
 constexpr auto
-AddMerger(  //
+LegacyAddMerger(  //
     const T& lhs,
     const T& rhs)  //
     -> T
 {
   return lhs + rhs;
+}
+
+/**
+ * @brief Merge payloads by adding their values.
+ *
+ * @tparam T A payload class.
+ * @param old_pay The current payload.
+ * @param old_len The length of the current payload.
+ * @param delta A given payload.
+ * @param delta_len The length of a given payload.
+ * @param out_pay A destination buffer.
+ * @return The length of a merged payload.
+ */
+template <class T>
+auto
+AddMerger(  //
+    const WOPtr<T>* old_pay,
+    const size_t old_len,
+    const WOPtr<T>* delta,
+    const size_t delta_len,
+    WOPtr<T>* out_pay)  //
+    -> size_t
+{
+  if constexpr (IsVarLenData<T>()) {
+    const auto lhs = DecodeVarPayload(std::bit_cast<const std::byte*>(old_pay), old_len);
+    const auto rhs = DecodeVarPayload(std::bit_cast<const std::byte*>(delta), delta_len);
+    return EncodeVarPayload(lhs + rhs, std::bit_cast<std::byte*>(out_pay));
+  } else {
+    *out_pay = *old_pay + *delta;
+    return sizeof(T);
+  }
 }
 
 }  // namespace test

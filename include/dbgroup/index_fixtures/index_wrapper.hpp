@@ -18,11 +18,15 @@
 #define DBGROUP_INDEX_FIXTURES_INDEX_WRAPPER_HPP
 
 // C++ standard libraries
+#include <array>
+#include <bit>
 #include <cstddef>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <tuple>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 // external libraries
@@ -52,8 +56,100 @@ class IndexWrapper
   using Payload = typename IndexInfo::Payload::Data;
   using Index = typename IndexInfo::Index;
   using ScanKey = std::optional<std::tuple<Key, size_t, bool>>;
+  using Value = std::conditional_t<IsVarLenData<Payload>(), uint64_t, Payload>;
+
+  /**
+   * @tparam Buf A payload buffer class provided by an index.
+   * @param buf A payload buffer.
+   * @return A value in a given buffer.
+   */
+  template <class Buf>
+  static auto
+  GetValue(            //
+      const Buf& buf)  //
+      -> Value
+  {
+    if constexpr (IsVarLenData<Payload>()) {
+      return DecodeVarPayload(std::bit_cast<const std::byte*>(buf.Get()), buf.len);
+    } else {
+      return buf.Get();
+    }
+  }
+
+  /// @brief A buffer for giving payloads to an index.
+  struct InBuf {
+    explicit InBuf(  //
+        const uint64_t val)
+    {
+      if constexpr (IsVarLenData<Payload>()) {
+        len = EncodeVarPayload(val, var.data());
+        pay = std::bit_cast<Payload>(static_cast<void*>(var.data()));
+      } else {
+        pay = Payload(val);
+        len = sizeof(Payload);
+      }
+    }
+
+    alignas(std::max_align_t) std::array<std::byte, kVarDataLength> var{};
+    Payload pay{};
+    size_t len{};
+  };
+
+  /**
+   * @return A merger for the standard APIs (or nullptr if merging is disabled).
+   */
+  static constexpr auto
+  GetMerger() noexcept
+  {
+    if constexpr (kDisableRecordMerging) {
+      return nullptr;
+    } else {
+      return &AddMerger<Payload>;
+    }
+  }
+
+  /**
+   * @return A merger accepted by the legacy APIs (or nullptr if merging is
+   * disabled).
+   * @note The legacy APIs of some indexes (e.g., `FixLenWrapper`) accept the
+   * mergers for the standard APIs.
+   */
+  static constexpr auto
+  GetLegacyMerger() noexcept
+  {
+    constexpr bool kAcceptLegacy = requires(Index& idx, const Key& key, const Payload& pay) {
+      idx.Write(key, pay, sizeof(Key), &LegacyAddMerger<Payload>);
+    };
+    if constexpr (kDisableRecordMerging || !kAcceptLegacy) {
+      return GetMerger();
+    } else {
+      return &LegacyAddMerger<Payload>;
+    }
+  }
 
  public:
+  /*##########################################################################*
+   * Public constants
+   *##########################################################################*/
+
+  static constexpr bool kHasRead =
+      HasReadWithBuf<Index, Key, Payload>() || HasRead<Index, Key, Payload>();
+
+  static constexpr bool kHasWrite =
+      HasWriteWithBuf<Index, Key, Payload>() || HasWrite<Index, Key, Payload>();
+
+  static constexpr bool kHasUpsert =
+      HasUpsertWithBuf<Index, Key, Payload>() || HasUpsert<Index, Key, Payload>();
+
+  static constexpr bool kHasInsert =
+      HasInsertWithBuf<Index, Key, Payload>() || HasInsert<Index, Key, Payload>();
+
+  static constexpr bool kHasUpdate =
+      HasUpdateWithBuf<Index, Key, Payload>() || HasUpdate<Index, Key, Payload>();
+
+  static constexpr bool kHasDelete =
+      HasDeleteWithBuf<Index, Key, Payload>() || HasDelete<Index, Key, Payload>();
+
   /*##########################################################################*
    * Constructors
    *##########################################################################*/
@@ -110,18 +206,26 @@ class IndexWrapper
   auto
   Read(                                      //
       [[maybe_unused]] const size_t key_id)  //
-      -> std::optional<Payload>
+      -> std::optional<Value>
   {
-    if constexpr (HasRead<Index, Key, Payload>()) {
-      std::optional<Payload> ret;
+    std::optional<Value> ret;
+    if constexpr (HasReadWithBuf<Index, Key, Payload>()) {
+      EXPECT_NO_THROW({
+        const auto& key = keys_.at(key_id);
+        typename Index::PayloadBuf out;
+        if (index_->Read(key, GetLength(key), &out)) {
+          ret = GetValue(out);
+        }
+      }) << "[Read: runtime error]";
+    } else if constexpr (HasRead<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
         ret = index_->Read(key, GetLength(key));
       }) << "[Read: runtime error]";
-      return ret;
     } else {
       throw std::runtime_error{"The read operation it not implemented."};
     }
+    return ret;
   }
 
   auto
@@ -188,14 +292,17 @@ class IndexWrapper
   Write(  //
       [[maybe_unused]] const size_t key_id)
   {
-    if constexpr (HasWrite<Index, Key, Payload>()) {
+    if constexpr (HasWriteWithBuf<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        if constexpr (kDisableRecordMerging) {
-          index_->Write(key, 1, GetLength(key));
-        } else {
-          index_->Write(key, 1, GetLength(key), AddMerger);
-        }
+        const InBuf in{1};
+        index_->Write(key, GetLength(key), in.pay, in.len, GetMerger());
+      }) << "[Write: runtime error]";
+    } else if constexpr (HasWrite<Index, Key, Payload>()) {
+      EXPECT_NO_THROW({
+        const auto& key = keys_.at(key_id);
+        const InBuf in{1};
+        index_->Write(key, in.pay, GetLength(key), GetLegacyMerger());
       }) << "[Write: runtime error]";
     } else {
       throw std::runtime_error{"The write operation it not implemented."};
@@ -205,88 +312,121 @@ class IndexWrapper
   auto
   Upsert(                                    //
       [[maybe_unused]] const size_t key_id)  //
-      -> std::optional<Payload>
+      -> std::optional<Value>
   {
-    if constexpr (HasUpsert<Index, Key, Payload>()) {
-      std::optional<Payload> ret;
+    std::optional<Value> ret;
+    if constexpr (HasUpsertWithBuf<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        if constexpr (kDisableRecordMerging) {
-          ret = index_->Upsert(key, 1, GetLength(key));
-        } else {
-          ret = index_->Upsert(key, 1, GetLength(key), AddMerger);
+        const InBuf in{1};
+        typename Index::PayloadBuf out;
+        if (index_->Upsert(key, GetLength(key), in.pay, in.len, &out, GetMerger())) {
+          ret = GetValue(out);
         }
       }) << "[Upsert: runtime error]";
-      return ret;
+    } else if constexpr (HasUpsert<Index, Key, Payload>()) {
+      EXPECT_NO_THROW({
+        const auto& key = keys_.at(key_id);
+        const InBuf in{1};
+        ret = index_->Upsert(key, in.pay, GetLength(key), GetLegacyMerger());
+      }) << "[Upsert: runtime error]";
     } else {
       throw std::runtime_error{"The upsert operation it not implemented."};
     }
+    return ret;
   }
 
   auto
   Insert(                                    //
       [[maybe_unused]] const size_t key_id)  //
-      -> std::optional<Payload>
+      -> std::optional<Value>
   {
-    if constexpr (HasInsert<Index, Key, Payload>()) {
-      std::optional<Payload> ret;
+    std::optional<Value> ret;
+    if constexpr (HasInsertWithBuf<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        ret = index_->Insert(key, 1, GetLength(key));  //
+        const InBuf in{1};
+        typename Index::PayloadBuf out;
+        if (!index_->Insert(key, GetLength(key), in.pay, in.len, &out)) {
+          ret = GetValue(out);
+        }
       }) << "[Insert: runtime error]";
-      return ret;
+    } else if constexpr (HasInsert<Index, Key, Payload>()) {
+      EXPECT_NO_THROW({
+        const auto& key = keys_.at(key_id);
+        const InBuf in{1};
+        ret = index_->Insert(key, in.pay, GetLength(key));
+      }) << "[Insert: runtime error]";
     } else {
       throw std::runtime_error{"The insert operation it not implemented."};
     }
+    return ret;
   }
 
   auto
   Update(                                    //
       [[maybe_unused]] const size_t key_id)  //
-      -> std::optional<Payload>
+      -> std::optional<Value>
   {
-    if constexpr (HasUpdate<Index, Key, Payload>()) {
-      std::optional<Payload> ret;
+    std::optional<Value> ret;
+    if constexpr (HasUpdateWithBuf<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        if constexpr (kDisableRecordMerging) {
-          ret = index_->Update(key, 1, GetLength(key));
-        } else {
-          ret = index_->Update(key, 1, GetLength(key), AddMerger, sizeof(Payload));
+        const InBuf in{1};
+        typename Index::PayloadBuf out;
+        if (index_->Update(key, GetLength(key), in.pay, in.len, &out, GetMerger())) {
+          ret = GetValue(out);
         }
       }) << "[Update: runtime error]";
-      return ret;
+    } else if constexpr (HasUpdate<Index, Key, Payload>()) {
+      EXPECT_NO_THROW({
+        const auto& key = keys_.at(key_id);
+        const InBuf in{1};
+        ret = index_->Update(key, in.pay, GetLength(key), GetLegacyMerger());
+      }) << "[Update: runtime error]";
     } else {
       throw std::runtime_error{"The update operation it not implemented."};
     }
+    return ret;
   }
 
   auto
   Delete(                                    //
       [[maybe_unused]] const size_t key_id)  //
-      -> std::optional<Payload>
+      -> std::optional<Value>
   {
-    if constexpr (HasDelete<Index, Key, Payload>()) {
-      std::optional<Payload> ret;
+    std::optional<Value> ret;
+    if constexpr (HasDeleteWithBuf<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        ret = index_->Delete(key, GetLength(key));  //
+        typename Index::PayloadBuf out;
+        if (index_->Delete(key, GetLength(key), &out)) {
+          ret = GetValue(out);
+        }
       }) << "[Delete: runtime error]";
-      return ret;
+    } else if constexpr (HasDelete<Index, Key, Payload>()) {
+      EXPECT_NO_THROW({
+        const auto& key = keys_.at(key_id);
+        ret = index_->Delete(key, GetLength(key));
+      }) << "[Delete: runtime error]";
     } else {
       throw std::runtime_error{"The delete operation it not implemented."};
     }
+    return ret;
   }
 
   void
   Bulkload()
   {
     if constexpr (HasBulkload<Index, Key, Payload>()) {
-      std::vector<std::tuple<Key, Payload, size_t>> entries{};
+      std::vector<InBuf> payloads{};
+      payloads.reserve(kExecNum);
+      std::vector<std::tuple<Key, Payload, size_t, size_t>> entries{};
       entries.reserve(kExecNum);
       for (size_t i = 0; i < kExecNum; ++i) {
         const auto& key = keys_.at(i);
-        entries.emplace_back(key, 1, GetLength(key));
+        const auto& in = payloads.emplace_back(1);
+        entries.emplace_back(key, in.pay, GetLength(key), in.len);
       }
 
       EXPECT_NO_THROW({

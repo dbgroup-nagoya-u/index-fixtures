@@ -140,7 +140,7 @@ class IndexFixture : public ::testing::Test
       const bool expect_success,
       const uint32_t expected_val)
   {
-    if (!HasRead<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasRead || HasFailure()) return;
 
     std::cout << "  [dbgroup] read...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -174,9 +174,9 @@ class IndexFixture : public ::testing::Test
 
       size_t i = 0;
       for (; !HasFailure() && iter && i < rec_num; ++iter, ++i) {
-        const auto& [key, payload] = *iter;
+        const auto& [key, _] = *iter;
         ASSERT_TRUE(Equal<Comp>(key, keys[i])) << "[Scan: key]";
-        ASSERT_EQ(payload, expected_val) << "[Scan: payload]";
+        ASSERT_EQ(GetPayloadValue<Payload>(iter), expected_val) << "[Scan: payload]";
       }
       ASSERT_EQ(i, rec_num) << "[Scan: # of records]";
 
@@ -205,9 +205,9 @@ class IndexFixture : public ::testing::Test
 
       auto i = static_cast<int32_t>(rec_num - 1);
       for (; !HasFailure() && iter && i >= 0; ++iter, --i) {
-        const auto& [key, payload] = *iter;
+        const auto& [key, _] = *iter;
         ASSERT_TRUE(Equal<Comp>(key, keys[i])) << "[ScanBackward: key]";
-        ASSERT_EQ(payload, expected_val) << "[ScanBackward: payload]";
+        ASSERT_EQ(GetPayloadValue<Payload>(iter), expected_val) << "[ScanBackward: payload]";
       }
       ASSERT_EQ(i, -1) << "[ScanBackward: # of records]";
 
@@ -222,7 +222,7 @@ class IndexFixture : public ::testing::Test
   void
   VerifyWrite()
   {
-    if (!HasWrite<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasWrite || HasFailure()) return;
 
     std::cout << "  [dbgroup] write...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -237,7 +237,7 @@ class IndexFixture : public ::testing::Test
       const bool expect_insert = true,
       const uint32_t expected_val = 0)
   {
-    if (!HasUpsert<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasUpsert || HasFailure()) return;
 
     std::cout << "  [dbgroup] upsert...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -259,7 +259,7 @@ class IndexFixture : public ::testing::Test
       const bool expect_success,
       const uint32_t expected_val = 0)
   {
-    if (!HasInsert<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasInsert || HasFailure()) return;
 
     std::cout << "  [dbgroup] insert...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -281,7 +281,7 @@ class IndexFixture : public ::testing::Test
       const bool expect_success,
       const uint32_t expected_val)
   {
-    if (!HasUpdate<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasUpdate || HasFailure()) return;
 
     std::cout << "  [dbgroup] update...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -303,7 +303,7 @@ class IndexFixture : public ::testing::Test
       const bool expect_success,
       const uint32_t expected_val)
   {
-    if (!HasDelete<Index, Key, Payload>() || HasFailure()) return;
+    if (!IndexWrapper_t::kHasDelete || HasFailure()) return;
 
     std::cout << "  [dbgroup] delete...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -335,8 +335,8 @@ class IndexFixture : public ::testing::Test
   VerifyScanForwardWith(  //
       const bool closed)
   {
-    if (!HasScan<Index, Key, Payload>()                                              //
-        || (!HasWrite<Index, Key, Payload>() && !HasInsert<Index, Key, Payload>()))  //
+    if (!HasScan<Index, Key, Payload>()                                  //
+        || (!IndexWrapper_t::kHasWrite && !IndexWrapper_t::kHasInsert))  //
     {
       GTEST_SKIP();
     }
@@ -345,7 +345,7 @@ class IndexFixture : public ::testing::Test
 
     std::cout << "  [dbgroup] initialization...\n";
     for (size_t i = 0; !HasFailure() && i < kExecNum; ++i) {
-      if constexpr (HasWrite<Index, Key, Payload>()) {
+      if constexpr (IndexWrapper_t::kHasWrite) {
         index_->Write(i);
       } else {
         index_->Insert(i);
@@ -357,9 +357,9 @@ class IndexFixture : public ::testing::Test
     auto&& iter = index_->Scan(0, closed, kExecNum - 1, closed);
     size_t i = closed ? 0 : 1;
     for (; !HasFailure() && iter && i < rec_num; ++iter, ++i) {
-      const auto& [key, payload] = *iter;
+      const auto& [key, _] = *iter;
       ASSERT_TRUE(Equal<Comp>(key, keys[i])) << "[Scan: key]";
-      ASSERT_EQ(payload, 1) << "[Scan: payload]";
+      ASSERT_EQ(GetPayloadValue<Payload>(iter), 1) << "[Scan: payload]";
     }
     ASSERT_EQ(i, rec_num) << "[Scan: # of records]";
     ASSERT_FALSE(iter) << "[Scan: iterator]";
@@ -369,8 +369,8 @@ class IndexFixture : public ::testing::Test
   VerifyScanBackwardWith(  //
       const bool closed)
   {
-    if (!HasScanBackward<Index, Key, Payload>()                                      //
-        || (!HasWrite<Index, Key, Payload>() && !HasInsert<Index, Key, Payload>()))  //
+    if (!HasScanBackward<Index, Key, Payload>()                          //
+        || (!IndexWrapper_t::kHasWrite && !IndexWrapper_t::kHasInsert))  //
     {
       GTEST_SKIP();
     }
@@ -379,7 +379,7 @@ class IndexFixture : public ::testing::Test
 
     std::cout << "  [dbgroup] initialization...\n";
     for (size_t i = 0; !HasFailure() && i < kExecNum; ++i) {
-      if constexpr (HasWrite<Index, Key, Payload>()) {
+      if constexpr (IndexWrapper_t::kHasWrite) {
         index_->Write(i);
       } else {
         index_->Insert(i);
@@ -391,9 +391,9 @@ class IndexFixture : public ::testing::Test
     auto&& iter = index_->ScanBackward(0, closed, kExecNum - 1, closed);
     auto i = static_cast<int32_t>(kExecNum - (closed ? 1 : 2));
     for (; !HasFailure() && iter && i > end_pos; ++iter, --i) {
-      const auto& [key, payload] = *iter;
+      const auto& [key, _] = *iter;
       ASSERT_TRUE(Equal<Comp>(key, keys[i])) << "[ScanBackward: key]";
-      ASSERT_EQ(payload, 1) << "[ScanBackward: payload]";
+      ASSERT_EQ(GetPayloadValue<Payload>(iter), 1) << "[ScanBackward: payload]";
     }
     ASSERT_EQ(i, end_pos) << "[ScanBackward: # of records]";
     ASSERT_FALSE(iter) << "[ScanBackward: iterator]";
@@ -406,8 +406,8 @@ class IndexFixture : public ::testing::Test
       const AccessPattern pattern,
       const size_t ops_num = kExecNum)
   {
-    if (!HasWrite<Index, Key, Payload>()                        //
-        || (with_delete && !HasDelete<Index, Key, Payload>()))  //
+    if (!IndexWrapper_t::kHasWrite                        //
+        || (with_delete && !IndexWrapper_t::kHasDelete))  //
     {
       GTEST_SKIP();
     }
@@ -441,8 +441,8 @@ class IndexFixture : public ::testing::Test
       const AccessPattern pattern,
       const size_t ops_num = kExecNum)
   {
-    if (!HasUpsert<Index, Key, Payload>()                       //
-        || (with_delete && !HasDelete<Index, Key, Payload>()))  //
+    if (!IndexWrapper_t::kHasUpsert                       //
+        || (with_delete && !IndexWrapper_t::kHasDelete))  //
     {
       GTEST_SKIP();
     }
@@ -475,8 +475,8 @@ class IndexFixture : public ::testing::Test
       const bool with_delete,
       const AccessPattern pattern)
   {
-    if (!HasInsert<Index, Key, Payload>()                       //
-        || (with_delete && !HasDelete<Index, Key, Payload>()))  //
+    if (!IndexWrapper_t::kHasInsert                       //
+        || (with_delete && !IndexWrapper_t::kHasDelete))  //
     {
       GTEST_SKIP();
     }
@@ -506,9 +506,9 @@ class IndexFixture : public ::testing::Test
       const bool with_delete,
       const AccessPattern pattern)
   {
-    if (!HasUpdate<Index, Key, Payload>()                       //
-        || (with_write && !HasWrite<Index, Key, Payload>())     //
-        || (with_delete && !HasDelete<Index, Key, Payload>()))  //
+    if (!IndexWrapper_t::kHasUpdate                       //
+        || (with_write && !IndexWrapper_t::kHasWrite)     //
+        || (with_delete && !IndexWrapper_t::kHasDelete))  //
     {
       GTEST_SKIP();
     }
@@ -542,8 +542,8 @@ class IndexFixture : public ::testing::Test
       const bool with_delete,
       const AccessPattern pattern)
   {
-    if (!HasDelete<Index, Key, Payload>()                     //
-        || (with_write && !HasWrite<Index, Key, Payload>()))  //
+    if (!IndexWrapper_t::kHasDelete                     //
+        || (with_write && !IndexWrapper_t::kHasWrite))  //
     {
       GTEST_SKIP();
     }
@@ -573,12 +573,12 @@ class IndexFixture : public ::testing::Test
       const WriteOperation write_ops,
       const AccessPattern pattern)
   {
-    if (!HasBulkload<Index, Key, Payload>()                              //
-        || (write_ops == kWrite && !HasWrite<Index, Key, Payload>())     //
-        || (write_ops == kUpsert && !HasUpsert<Index, Key, Payload>())   //
-        || (write_ops == kInsert && !HasInsert<Index, Key, Payload>())   //
-        || (write_ops == kUpdate && !HasUpdate<Index, Key, Payload>())   //
-        || (write_ops == kDelete && !HasDelete<Index, Key, Payload>()))  //
+    if (!HasBulkload<Index, Key, Payload>()                        //
+        || (write_ops == kWrite && !IndexWrapper_t::kHasWrite)     //
+        || (write_ops == kUpsert && !IndexWrapper_t::kHasUpsert)   //
+        || (write_ops == kInsert && !IndexWrapper_t::kHasInsert)   //
+        || (write_ops == kUpdate && !IndexWrapper_t::kHasUpdate)   //
+        || (write_ops == kDelete && !IndexWrapper_t::kHasDelete))  //
     {
       GTEST_SKIP();
     }
