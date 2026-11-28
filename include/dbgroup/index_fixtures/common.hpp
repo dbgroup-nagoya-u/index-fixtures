@@ -33,7 +33,7 @@
 // external libraries
 #include <gtest/gtest.h>
 
-// external C++ libraries
+// our libraries
 #include <dbgroup/index/utility.hpp>
 
 namespace dbgroup::index
@@ -53,13 +53,13 @@ namespace test
  * Constants for testing
  *############################################################################*/
 
-enum AccessPattern {
+enum AccessPattern : uint8_t {
   kSequential,
   kReverse,
   kRandom,
 };
 
-enum WriteOperation {
+enum WriteOperation : uint8_t {
   kWrite,
   kUpsert,
   kInsert,
@@ -413,7 +413,7 @@ GetPayloadValue(  //
     const Iter& iter)
 {
   if constexpr (IsVarLenData<Payload>()) {
-    return DecodeVarPayload(std::bit_cast<const std::byte*>(iter.GetPayload()),
+    return DecodeVarPayload(reinterpret_cast<const std::byte*>(iter.GetPayload()),
                             iter.GetPayloadLength());
   } else {
     return iter.GetPayload();

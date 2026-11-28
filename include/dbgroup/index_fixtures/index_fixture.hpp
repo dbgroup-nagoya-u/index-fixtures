@@ -30,13 +30,13 @@
 // external libraries
 #include <gtest/gtest.h>
 
-// external C++ libraries
+// our libraries
 #include <dbgroup/index/concepts.hpp>
 #include <dbgroup/index/utility.hpp>
 
 // local sources
-#include "common.hpp"
-#include "index_wrapper.hpp"
+#include "dbgroup/index_fixtures/common.hpp"
+#include "dbgroup/index_fixtures/index_wrapper.hpp"
 
 namespace dbgroup::index::test
 {
@@ -142,7 +142,10 @@ class IndexFixture : public ::testing::Test
       const bool expect_success,
       const uint32_t expected_val)
   {
-    if (!IndexWrapper_t::kHasRead || HasFailure()) return;
+    if (!IndexWrapper_t::kHasRead) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     std::cout << "  [dbgroup] read...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -152,7 +155,7 @@ class IndexFixture : public ::testing::Test
 
       if (expect_success) {
         ASSERT_TRUE(ret) << "[Read: RC]";
-        ASSERT_EQ(ret.value(), expected_val) << "[Read: returned value]";
+        ASSERT_EQ(ret, expected_val) << "[Read: returned value]";
       } else {
         ASSERT_FALSE(ret) << "[Read: RC]";
       }
@@ -165,7 +168,10 @@ class IndexFixture : public ::testing::Test
       [[maybe_unused]] const bool expect_success,
       [[maybe_unused]] const uint32_t expected_val)
   {
-    if (!HasScan<Index, Key, Payload>() || HasFailure()) return;
+    if (!HasScan<Index, Key, Payload>()) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     std::cout << "  [dbgroup] scan forward...\n";
     auto&& iter = index_->Scan();
@@ -196,7 +202,10 @@ class IndexFixture : public ::testing::Test
       [[maybe_unused]] const bool expect_success,
       [[maybe_unused]] const uint32_t expected_val)
   {
-    if (!HasScanBackward<Index, Key, Payload>() || HasFailure()) return;
+    if (!HasScanBackward<Index, Key, Payload>()) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     std::cout << "  [dbgroup] scan backward...\n";
     auto&& iter = index_->ScanBackward();
@@ -224,7 +233,10 @@ class IndexFixture : public ::testing::Test
   void
   VerifyWrite()
   {
-    if (!IndexWrapper_t::kHasWrite || HasFailure()) return;
+    if (!IndexWrapper_t::kHasWrite) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     std::cout << "  [dbgroup] write...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -239,7 +251,10 @@ class IndexFixture : public ::testing::Test
       const bool expect_insert = true,
       const uint32_t expected_val = 0)
   {
-    if (!IndexWrapper_t::kHasUpsert || HasFailure()) return;
+    if (!IndexWrapper_t::kHasUpsert) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     std::cout << "  [dbgroup] upsert...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -251,7 +266,7 @@ class IndexFixture : public ::testing::Test
         ASSERT_FALSE(ret) << "[Upsert: RC]";
       } else {
         ASSERT_TRUE(ret) << "[Upsert: RC]";
-        ASSERT_EQ(ret.value(), expected_val) << "[Upsert: returned value]";
+        ASSERT_EQ(ret, expected_val) << "[Upsert: returned value]";
       }
     }
   }
@@ -261,7 +276,10 @@ class IndexFixture : public ::testing::Test
       const bool expect_success,
       const uint32_t expected_val = 0)
   {
-    if (!IndexWrapper_t::kHasInsert || HasFailure()) return;
+    if (!IndexWrapper_t::kHasInsert) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     std::cout << "  [dbgroup] insert...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -273,7 +291,7 @@ class IndexFixture : public ::testing::Test
         ASSERT_FALSE(ret) << "[Insert: RC]";
       } else {
         ASSERT_TRUE(ret) << "[Insert: RC]";
-        ASSERT_EQ(ret.value(), expected_val) << "[Insert: returned value]";
+        ASSERT_EQ(ret, expected_val) << "[Insert: returned value]";
       }
     }
   }
@@ -283,7 +301,10 @@ class IndexFixture : public ::testing::Test
       const bool expect_success,
       const uint32_t expected_val)
   {
-    if (!IndexWrapper_t::kHasUpdate || HasFailure()) return;
+    if (!IndexWrapper_t::kHasUpdate) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     std::cout << "  [dbgroup] update...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -293,7 +314,7 @@ class IndexFixture : public ::testing::Test
 
       if (expect_success) {
         ASSERT_TRUE(ret) << "[Update: RC]";
-        ASSERT_EQ(ret.value(), expected_val) << "[Update: returned value]";
+        ASSERT_EQ(ret, expected_val) << "[Update: returned value]";
       } else {
         ASSERT_FALSE(ret) << "[Update: RC]";
       }
@@ -305,7 +326,10 @@ class IndexFixture : public ::testing::Test
       const bool expect_success,
       const uint32_t expected_val)
   {
-    if (!IndexWrapper_t::kHasDelete || HasFailure()) return;
+    if (!IndexWrapper_t::kHasDelete) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     std::cout << "  [dbgroup] delete...\n";
     for (size_t i = 0; i < exec_num_; ++i) {
@@ -315,7 +339,7 @@ class IndexFixture : public ::testing::Test
 
       if (expect_success) {
         ASSERT_TRUE(ret) << "[Delete: RC]";
-        ASSERT_EQ(ret.value(), expected_val) << "[Delete: returned value]";
+        ASSERT_EQ(ret, expected_val) << "[Delete: returned value]";
       } else {
         ASSERT_FALSE(ret) << "[Delete: RC]";
       }
@@ -623,7 +647,7 @@ class IndexFixture : public ::testing::Test
     const auto expect_success = !with_delete || write_twice;
     Preprocess(pattern);
 
-    uint32_t expected_val = 1;
+    const uint32_t expected_val = 1;
     VerifyInsert(kExpectSuccess, expected_val);
 
     if (with_delete) {

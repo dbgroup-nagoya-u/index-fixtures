@@ -33,13 +33,13 @@
 // external libraries
 #include <gtest/gtest.h>
 
-// external C++ libraries
+// our libraries
 #include <dbgroup/constants.hpp>
 #include <dbgroup/index/concepts.hpp>
 #include <dbgroup/index/utility.hpp>
 
 // local sources
-#include "common.hpp"
+#include "dbgroup/index_fixtures/common.hpp"
 
 namespace dbgroup::index::test
 {
@@ -72,7 +72,7 @@ class IndexWrapper
       -> Value
   {
     if constexpr (IsVarLenData<Payload>()) {
-      return DecodeVarPayload(std::bit_cast<const std::byte*>(buf.Get()), buf.len);
+      return DecodeVarPayload(reinterpret_cast<const std::byte*>(buf.Get()), buf.len);
     } else {
       return buf.Get();
     }
@@ -249,7 +249,7 @@ class IndexWrapper
         ret = index_->Read(key, GetLength(key));
       }) << "[Read: runtime error]";
     } else {
-      throw std::runtime_error{"The read operation it not implemented."};
+      throw std::runtime_error{"The read operation is not implemented."};
     }
     return ret;
   }
@@ -279,7 +279,7 @@ class IndexWrapper
       }) << "[Scan: runtime error]";
       return ret;
     } else {
-      throw std::runtime_error{"The scan (forward) operation it not implemented."};
+      throw std::runtime_error{"The scan (forward) operation is not implemented."};
       return DummyIter<Key, Payload>{};
     }
   }
@@ -309,7 +309,7 @@ class IndexWrapper
       }) << "[ScanBackward: runtime error]";
       return ret;
     } else {
-      throw std::runtime_error{"The scan (backward) operation it not implemented."};
+      throw std::runtime_error{"The scan (backward) operation is not implemented."};
       return DummyIter<Key, Payload>{};
     }
   }
@@ -332,7 +332,7 @@ class IndexWrapper
         index_->Write(key, in.pay, GetLength(key), GetLegacyMerger());
       }) << "[Write: runtime error]";
     } else {
-      throw std::runtime_error{"The write operation it not implemented."};
+      throw std::runtime_error{"The write operation is not implemented."};
     }
   }
 
@@ -359,7 +359,7 @@ class IndexWrapper
         ret = index_->Upsert(key, in.pay, GetLength(key), GetLegacyMerger());
       }) << "[Upsert: runtime error]";
     } else {
-      throw std::runtime_error{"The upsert operation it not implemented."};
+      throw std::runtime_error{"The upsert operation is not implemented."};
     }
     return ret;
   }
@@ -387,7 +387,7 @@ class IndexWrapper
         ret = index_->Insert(key, in.pay, GetLength(key));
       }) << "[Insert: runtime error]";
     } else {
-      throw std::runtime_error{"The insert operation it not implemented."};
+      throw std::runtime_error{"The insert operation is not implemented."};
     }
     return ret;
   }
@@ -415,7 +415,7 @@ class IndexWrapper
         ret = index_->Update(key, in.pay, GetLength(key), GetLegacyMerger());
       }) << "[Update: runtime error]";
     } else {
-      throw std::runtime_error{"The update operation it not implemented."};
+      throw std::runtime_error{"The update operation is not implemented."};
     }
     return ret;
   }
@@ -440,7 +440,7 @@ class IndexWrapper
         ret = index_->Delete(key, GetLength(key));
       }) << "[Delete: runtime error]";
     } else {
-      throw std::runtime_error{"The delete operation it not implemented."};
+      throw std::runtime_error{"The delete operation is not implemented."};
     }
     return ret;
   }
@@ -468,7 +468,7 @@ class IndexWrapper
         }
       }) << "[DeleteIf: runtime error]";
     } else {
-      throw std::runtime_error{"The conditional delete operation it not implemented."};
+      throw std::runtime_error{"The conditional delete operation is not implemented."};
     }
     return ret;
   }
@@ -513,7 +513,7 @@ class IndexWrapper
         index_->Bulkload(entries, kThreadNum);  //
       }) << "[Bulkload: runtime error]";
     } else {
-      throw std::runtime_error{"The bulkload operation it not implemented."};
+      throw std::runtime_error{"The bulkload operation is not implemented."};
     }
   }
 

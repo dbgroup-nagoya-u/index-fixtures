@@ -31,15 +31,15 @@
 // external libraries
 #include <gtest/gtest.h>
 
-// external C++ libraries
+// our libraries
 #include <dbgroup/constants.hpp>
 #include <dbgroup/index/concepts.hpp>
 #include <dbgroup/index/utility.hpp>
 #include <dbgroup/thread/id_manager.hpp>
 
 // local sources
-#include "common.hpp"
-#include "index_wrapper.hpp"
+#include "dbgroup/index_fixtures/common.hpp"
+#include "dbgroup/index_fixtures/index_wrapper.hpp"
 
 namespace dbgroup::index::test
 {
@@ -191,7 +191,10 @@ class IndexMultiThreadFixture : public testing::Test
       const bool expect_success,
       const uint32_t expected_val)
   {
-    if (!IndexWrapper_t::kHasRead || HasFailure()) return;
+    if (!IndexWrapper_t::kHasRead) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -220,7 +223,10 @@ class IndexMultiThreadFixture : public testing::Test
       [[maybe_unused]] const bool expect_success,
       [[maybe_unused]] const uint32_t expected_val)
   {
-    if (!HasScan<Index, Key, Payload>() || HasFailure()) return;
+    if (!HasScan<Index, Key, Payload>()) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     auto mt_worker = [&](const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -260,7 +266,10 @@ class IndexMultiThreadFixture : public testing::Test
       [[maybe_unused]] const bool expect_success,
       [[maybe_unused]] const uint32_t expected_val)
   {
-    if (!HasScanBackward<Index, Key, Payload>() || HasFailure()) return;
+    if (!HasScanBackward<Index, Key, Payload>()) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     auto mt_worker = [&](const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -298,7 +307,10 @@ class IndexMultiThreadFixture : public testing::Test
   void
   VerifyWrite()
   {
-    if (!IndexWrapper_t::kHasWrite || HasFailure()) return;
+    if (!IndexWrapper_t::kHasWrite) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -319,7 +331,10 @@ class IndexMultiThreadFixture : public testing::Test
   VerifyUpsert(  //
       const uint32_t expected_val)
   {
-    if (!IndexWrapper_t::kHasUpsert || HasFailure()) return;
+    if (!IndexWrapper_t::kHasUpsert) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -344,7 +359,10 @@ class IndexMultiThreadFixture : public testing::Test
   VerifyInsert(  //
       const uint32_t expected_val)
   {
-    if (!IndexWrapper_t::kHasInsert || HasFailure()) return;
+    if (!IndexWrapper_t::kHasInsert) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -370,7 +388,10 @@ class IndexMultiThreadFixture : public testing::Test
       const bool expect_success,
       const uint32_t max_expected_val)
   {
-    if (!IndexWrapper_t::kHasUpdate || HasFailure()) return;
+    if (!IndexWrapper_t::kHasUpdate) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -399,7 +420,10 @@ class IndexMultiThreadFixture : public testing::Test
   VerifyDelete(  //
       const uint32_t expected_val)
   {
-    if (!IndexWrapper_t::kHasDelete || HasFailure()) return;
+    if (!IndexWrapper_t::kHasDelete) {
+      GTEST_SKIP() << "[" << __func__ << ": not implemented]";
+    }
+    if (HasFailure()) return;
 
     auto mt_worker = [&]([[maybe_unused]] const size_t w_id) -> void {
       PrepareTargetIDs();
@@ -507,7 +531,7 @@ class IndexMultiThreadFixture : public testing::Test
     const auto expect_success = !with_delete || write_twice;
     Preprocess(pattern);
 
-    uint32_t expected_val = 1;
+    const uint32_t expected_val = 1;
     VerifyInsert(expected_val);
 
     if (with_delete) {

@@ -18,7 +18,11 @@
 // #include "target_index.hpp"
 
 // external libraries
-#include <dbgroup/index_fixtures/index_fixture.hpp>
+#include <gtest/gtest.h>
+
+// local sources
+#include "dbgroup/index_fixtures/common.hpp"
+#include "dbgroup/index_fixtures/index_fixture.hpp"  // IWYU pragma: keep
 
 namespace dbgroup::index::test
 {
