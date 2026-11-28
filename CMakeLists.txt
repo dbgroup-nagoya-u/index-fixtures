@@ -76,33 +76,40 @@ if(NOT TARGET dbgroup::${PROJECT_NAME})
   )
 
   #----------------------------------------------------------------------------#
-  # Configurations
+  # Configurations: external libraries
   #----------------------------------------------------------------------------#
 
   # use multi-threads
   find_package(Threads)
 
   # use GTest
-  FetchContent_Declare(
-    googletest
-    GIT_REPOSITORY "https://github.com/google/googletest"
-    GIT_TAG "063de7e9578f82b369302001269680b4b1553359" # v1.18.0
-  )
-  FetchContent_MakeAvailable(googletest)
+  find_package(GTest CONFIG QUIET)
+  if(GTest_FOUND)
+    message(STATUS "[index-fixture] GTest found: ver. ${GTest_VERSION}")
+  else()
+    message(STATUS "[index-fixture] GTest not found: fetching from GitHub")
+    FetchContent_Declare(
+      googletest
+      GIT_REPOSITORY "https://github.com/google/googletest"
+      GIT_TAG "063de7e9578f82b369302001269680b4b1553359" # v1.18.0
+    )
+    FetchContent_MakeAvailable(googletest)
 
-  # use our utility library
-  FetchContent_Declare(
-    cpp-utility
-    GIT_REPOSITORY "https://github.com/dbgroup-nagoya-u/cpp-utility"
-    GIT_TAG "2ea63fda08a441b29c4545ae9ebd53c2709d3382" # v0.2x.0
-  )
-  FetchContent_MakeAvailable(cpp-utility)
+    # googletest sets its version only in its own scope, so read it from its CMakeLists.txt
+    file(STRINGS "${googletest_SOURCE_DIR}/CMakeLists.txt" DBGROUP_GTEST_VERSION
+      REGEX "^set\\(GOOGLETEST_VERSION [0-9.]+\\)$"
+    )
+    string(REGEX MATCH "[0-9.]+" DBGROUP_GTEST_VERSION "${DBGROUP_GTEST_VERSION}")
+    message(STATUS "[index-fixture] GTest fetched: ver. ${DBGROUP_GTEST_VERSION}")
+  endif()
 
   if(${DBGROUP_TEST_OVERRIDE_MIMALLOC})
     message(STATUS "[index-fixture] override malloc/free using mimalloc.")
-    find_package(mimalloc QUIET)
-    if(NOT mimalloc_FOUND)
-      message(STATUS "[index-fixture] mimalloc not found, so fetching from GitHub.")
+    find_package(mimalloc CONFIG QUIET)
+    if(mimalloc_FOUND)
+      message(STATUS "[index-fixture] mimalloc found: ver. ${mimalloc_VERSION}")
+    else()
+      message(STATUS "[index-fixture] mimalloc not found: fetching from GitHub")
       set(MI_BUILD_SHARED OFF CACHE BOOL "Disable mimalloc's unit tests." FORCE)
       set(MI_BUILD_OBJECT OFF CACHE BOOL "Disable mimalloc's unit tests." FORCE)
       set(MI_BUILD_TESTS OFF CACHE BOOL "Disable mimalloc's unit tests." FORCE)
@@ -112,8 +119,28 @@ if(NOT TARGET dbgroup::${PROJECT_NAME})
         GIT_TAG "1c842769cd1ef35f044f659804806505b58f0b48" # v3.7.1
       )
       FetchContent_MakeAvailable(mimalloc)
+
+      # mimalloc sets its version only in its own scope, so read it in a function scope
+      function(dbgroup_get_mimalloc_version OUT_VAR)
+        include("${mimalloc_SOURCE_DIR}/cmake/mimalloc-config-version.cmake")
+        set(${OUT_VAR} "${mi_version}" PARENT_SCOPE)
+      endfunction()
+      dbgroup_get_mimalloc_version(DBGROUP_MIMALLOC_VERSION)
+      message(STATUS "[index-fixture] mimalloc fetched: ver. ${DBGROUP_MIMALLOC_VERSION}")
     endif()
   endif()
+
+  #----------------------------------------------------------------------------#
+  # Configurations: our libraries
+  #----------------------------------------------------------------------------#
+
+  # use our utility library
+  FetchContent_Declare(
+    cpp-utility
+    GIT_REPOSITORY "https://github.com/dbgroup-nagoya-u/cpp-utility"
+    GIT_TAG "2ea63fda08a441b29c4545ae9ebd53c2709d3382" # v0.2x.0
+  )
+  FetchContent_MakeAvailable(cpp-utility)
 
   #----------------------------------------------------------------------------#
   # Build targets
