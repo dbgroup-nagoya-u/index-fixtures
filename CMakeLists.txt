@@ -8,7 +8,7 @@ endif()
 # project information
 project(
   index_fixtures
-  VERSION "0.3.0"
+  VERSION "0.4.0"
   DESCRIPTION "An open-source index fixture classes."
   LANGUAGES "CXX"
 )
