@@ -19,4 +19,31 @@ This repository is a collection of fixtures for testing index implementations.
 
 ## Usage
 
-...WIP (some sample files are in a `test` directory).
+The unit tests are provided as type-parameterized tests of GoogleTest. Include a fixture header and instantiate its tests with your index and its key/payload types.
+
+```cpp
+// external libraries
+#include <gtest/gtest.h>
+
+// our libraries
+#include <dbgroup/index_fixtures/index_fixture.hpp>
+#include <dbgroup/index_fixtures/utility.hpp>
+
+// local sources
+#include "your_index.hpp"
+
+namespace dbgroup::index::test
+{
+template <class Key, class Payload, class Comp>
+using Index = YourIndex<Key, Payload, Comp>;
+
+using TestTargets = ::testing::Types<  //
+    IndexInfo<Index, UInt8, UInt8>,    // fixed-length keys/payloads
+    IndexInfo<Index, Var, VarPay>      // variable-length keys/payloads
+    >;
+INSTANTIATE_TYPED_TEST_SUITE_P(YourIndex, IndexFixture, TestTargets);
+
+}  // namespace dbgroup::index::test
+```
+
+Use `index_fixture_multi_thread.hpp` and `IndexMultiThreadFixture` for multi-threaded tests. The names of tests have a given prefix (e.g., `YourIndex/IndexFixture/0.ReadWithEmptyIndexFail`). Tests are skipped if your index does not provide the APIs used in them. See the `test` directory for sample files.

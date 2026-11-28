@@ -39,7 +39,7 @@
 #include <dbgroup/index/utility.hpp>
 
 // local sources
-#include "dbgroup/index_fixtures/common.hpp"
+#include "dbgroup/index_fixtures/utility.hpp"
 
 namespace dbgroup::index::test
 {

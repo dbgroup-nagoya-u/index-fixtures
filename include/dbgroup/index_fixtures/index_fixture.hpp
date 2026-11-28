@@ -35,8 +35,8 @@
 #include <dbgroup/index/utility.hpp>
 
 // local sources
-#include "dbgroup/index_fixtures/common.hpp"
 #include "dbgroup/index_fixtures/index_wrapper.hpp"
+#include "dbgroup/index_fixtures/utility.hpp"
 
 namespace dbgroup::index::test
 {
@@ -1057,6 +1057,718 @@ class IndexFixture : public ::testing::Test
   /// @brief Record IDs for testing.
   const std::vector<size_t>* target_ids_{};
 };
+
+/*############################################################################*
+ * Declaration of type-parameterized tests
+ *############################################################################*/
+
+TYPED_TEST_SUITE_P(IndexFixture);
+
+/*############################################################################*
+ * Unit test definitions
+ *############################################################################*/
+
+/*----------------------------------------------------------------------------*
+ * Structure modification operations
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexFixture, ConstructWithoutSMOs)
+{
+  constexpr auto kRecNum = TestFixture::kRecNumWithoutSMOs;
+  TestFixture::VerifyWriteWith(!kWriteTwice, !kWithDelete, kSequential, kRecNum);
+}
+
+TYPED_TEST_P(IndexFixture, ConstructWithLeafSMOs)
+{
+  constexpr auto kRecNum = TestFixture::kRecNumWithLeafSMOs;
+  TestFixture::VerifyWriteWith(!kWriteTwice, !kWithDelete, kSequential, kRecNum);
+}
+
+TYPED_TEST_P(IndexFixture, ConstructWithInternalSMOs)
+{
+  constexpr auto kRecNum = TestFixture::kRecNumWithInternalSMOs;
+  TestFixture::VerifyWriteWith(!kWriteTwice, !kWithDelete, kSequential, kRecNum);
+}
+
+/*----------------------------------------------------------------------------*
+ * Read operation tests
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexFixture, ReadWithEmptyIndexFail)
+{  //
+  TestFixture::VerifyReadEmptyIndex();
+}
+
+/*----------------------------------------------------------------------------*
+ * Scan operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithClosedRangeIncludeLeftRightEnd)
+{
+  TestFixture::VerifyScanForwardWith(kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithOpenedRangeExcludeLeftRightEnd)
+{
+  TestFixture::VerifyScanForwardWith(kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithClosedRangeIncludeLeftRightEnd)
+{
+  TestFixture::VerifyScanBackwardWith(kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithOpenedRangeExcludeLeftRightEnd)
+{
+  TestFixture::VerifyScanBackwardWith(kOpen);
+}
+
+/*----------------------------------------------------------------------------*
+ * Scan operation with boundary conditions
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithEmptyIndexReturnNoRecords)
+{
+  TestFixture::VerifyScanWithEmptyIndex(kForwardScan);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithOnlyClosedBeginKey)
+{
+  TestFixture::VerifyScanWithOnlyBeginKey(kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithOnlyClosedEndKey)
+{
+  TestFixture::VerifyScanWithOnlyEndKey(kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithOnlyOpenedBeginKey)
+{
+  TestFixture::VerifyScanWithOnlyBeginKey(kForwardScan, kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithOnlyOpenedEndKey)
+{
+  TestFixture::VerifyScanWithOnlyEndKey(kForwardScan, kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithSameBeginEndKeys)
+{
+  TestFixture::VerifyScanWithSameBeginEndKeys(kForwardScan);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithReversedRangeReturnNoRecords)
+{
+  TestFixture::VerifyScanWithReversedRange(kForwardScan);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithNotInsertedClosedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithNotInsertedBoundaryKeys(kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithDeletedClosedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithDeletedBoundaryKeys(kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithNotInsertedOpenedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithNotInsertedBoundaryKeys(kForwardScan, kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithDeletedOpenedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithDeletedBoundaryKeys(kForwardScan, kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithDeletedRecordsInRangeSkipThem)
+{
+  TestFixture::VerifyScanWithDeletedRecordsInRange(kForwardScan);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithOutOfRangeClosedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithOutOfRangeBoundaryKeys(kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithClosedMiddleRangeOverInternalSMOs)
+{
+  TestFixture::VerifyScanWithMiddleRange(kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithOutOfRangeOpenedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithOutOfRangeBoundaryKeys(kForwardScan, kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanForwardWithOpenedMiddleRangeOverInternalSMOs)
+{
+  TestFixture::VerifyScanWithMiddleRange(kForwardScan, kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithEmptyIndexReturnNoRecords)
+{
+  TestFixture::VerifyScanWithEmptyIndex(!kForwardScan);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithOnlyClosedBeginKey)
+{
+  TestFixture::VerifyScanWithOnlyBeginKey(!kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithOnlyClosedEndKey)
+{
+  TestFixture::VerifyScanWithOnlyEndKey(!kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithOnlyOpenedBeginKey)
+{
+  TestFixture::VerifyScanWithOnlyBeginKey(!kForwardScan, kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithOnlyOpenedEndKey)
+{
+  TestFixture::VerifyScanWithOnlyEndKey(!kForwardScan, kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithSameBeginEndKeys)
+{
+  TestFixture::VerifyScanWithSameBeginEndKeys(!kForwardScan);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithReversedRangeReturnNoRecords)
+{
+  TestFixture::VerifyScanWithReversedRange(!kForwardScan);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithNotInsertedClosedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithNotInsertedBoundaryKeys(!kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithDeletedClosedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithDeletedBoundaryKeys(!kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithNotInsertedOpenedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithNotInsertedBoundaryKeys(!kForwardScan, kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithDeletedOpenedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithDeletedBoundaryKeys(!kForwardScan, kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithDeletedRecordsInRangeSkipThem)
+{
+  TestFixture::VerifyScanWithDeletedRecordsInRange(!kForwardScan);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithOutOfRangeClosedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithOutOfRangeBoundaryKeys(!kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithClosedMiddleRangeOverInternalSMOs)
+{
+  TestFixture::VerifyScanWithMiddleRange(!kForwardScan, kClosed);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithOutOfRangeOpenedBoundaryKeys)
+{
+  TestFixture::VerifyScanWithOutOfRangeBoundaryKeys(!kForwardScan, kOpen);
+}
+
+TYPED_TEST_P(IndexFixture, ScanBackwardWithOpenedMiddleRangeOverInternalSMOs)
+{
+  TestFixture::VerifyScanWithMiddleRange(!kForwardScan, kOpen);
+}
+
+/*----------------------------------------------------------------------------*
+ * Write operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexFixture, SequentialWriteWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(!kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialWriteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialWriteWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseWriteWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(!kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseWriteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseWriteWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, RandomWriteWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(!kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomWriteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomWriteWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, kWithDelete, kRandom);
+}
+
+/*----------------------------------------------------------------------------*
+ * Upsert operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexFixture, SequentialUpsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(!kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialUpsertWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialUpsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseUpsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(!kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseUpsertWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseUpsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, RandomUpsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(!kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomUpsertWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomUpsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, kWithDelete, kRandom);
+}
+
+/*----------------------------------------------------------------------------*
+ * Insert operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexFixture, SequentialInsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(!kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialInsertWithDuplicateKeysFail)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialInsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseInsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(!kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseInsertWithDuplicateKeysFail)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseInsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, RandomInsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(!kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomInsertWithDuplicateKeysFail)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomInsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, kWithDelete, kRandom);
+}
+
+/*----------------------------------------------------------------------------*
+ * Update operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexFixture, SequentialUpdateWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialUpdateWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(!kWithWrite, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialUpdateWithDeletedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseUpdateWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseUpdateWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(!kWithWrite, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseUpdateWithDeletedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, RandomUpdateWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomUpdateWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(!kWithWrite, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomUpdateWithDeletedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, kWithDelete, kRandom);
+}
+
+/*----------------------------------------------------------------------------*
+ * Delete operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexFixture, SequentialDeleteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialDeleteWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(!kWithWrite, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialDeleteWithDeletedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseDeleteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseDeleteWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(!kWithWrite, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseDeleteWithDeletedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, RandomDeleteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomDeleteWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(!kWithWrite, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomDeleteWithDeletedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, kWithDelete, kRandom);
+}
+
+/*----------------------------------------------------------------------------*
+ * Conditional delete operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexFixture, SequentialDeleteIfWithKeptRecordsFail)
+{
+  TestFixture::VerifyDeleteIfWith(kKeepRecords, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialDeleteIfWithNotKeptRecordsSucceed)
+{
+  TestFixture::VerifyDeleteIfWith(!kKeepRecords, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, SequentialDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes)
+{
+  TestFixture::VerifyDeleteIfWithMixedRecords(kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseDeleteIfWithKeptRecordsFail)
+{
+  TestFixture::VerifyDeleteIfWith(kKeepRecords, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseDeleteIfWithNotKeptRecordsSucceed)
+{
+  TestFixture::VerifyDeleteIfWith(!kKeepRecords, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, ReverseDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes)
+{
+  TestFixture::VerifyDeleteIfWithMixedRecords(kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, RandomDeleteIfWithKeptRecordsFail)
+{
+  TestFixture::VerifyDeleteIfWith(kKeepRecords, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomDeleteIfWithNotKeptRecordsSucceed)
+{
+  TestFixture::VerifyDeleteIfWith(!kKeepRecords, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, RandomDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes)
+{
+  TestFixture::VerifyDeleteIfWithMixedRecords(kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, DeleteIfWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyDeleteIfWithNotInsertedKeys();
+}
+
+/*----------------------------------------------------------------------------*
+ * Bulkload operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexFixture, BulkloadWithoutAdditionalWriteOperations)
+{
+  TestFixture::VerifyBulkloadWith(kWithoutWrite, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithSequentialWrite)
+{
+  TestFixture::VerifyBulkloadWith(kWrite, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithSequentialInsert)
+{
+  TestFixture::VerifyBulkloadWith(kInsert, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithSequentialUpdate)
+{
+  TestFixture::VerifyBulkloadWith(kUpdate, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithSequentialDelete)
+{
+  TestFixture::VerifyBulkloadWith(kDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithReverseWrite)
+{
+  TestFixture::VerifyBulkloadWith(kWrite, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithReverseInsert)
+{
+  TestFixture::VerifyBulkloadWith(kInsert, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithReverseUpdate)
+{
+  TestFixture::VerifyBulkloadWith(kUpdate, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithReverseDelete)
+{
+  TestFixture::VerifyBulkloadWith(kDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithRandomWrite)
+{
+  TestFixture::VerifyBulkloadWith(kWrite, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithRandomInsert)
+{
+  TestFixture::VerifyBulkloadWith(kInsert, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithRandomUpdate)
+{
+  TestFixture::VerifyBulkloadWith(kUpdate, kRandom);
+}
+
+TYPED_TEST_P(IndexFixture, BulkloadWithRandomDelete)
+{
+  TestFixture::VerifyBulkloadWith(kDelete, kRandom);
+}
+
+/*############################################################################*
+ * Registration of type-parameterized tests
+ *############################################################################*/
+
+REGISTER_TYPED_TEST_SUITE_P(  //
+    IndexFixture,
+    ConstructWithoutSMOs,
+    ConstructWithLeafSMOs,
+    ConstructWithInternalSMOs,
+    ReadWithEmptyIndexFail,
+    ScanForwardWithClosedRangeIncludeLeftRightEnd,
+    ScanForwardWithOpenedRangeExcludeLeftRightEnd,
+    ScanBackwardWithClosedRangeIncludeLeftRightEnd,
+    ScanBackwardWithOpenedRangeExcludeLeftRightEnd,
+    ScanForwardWithEmptyIndexReturnNoRecords,
+    ScanForwardWithOnlyClosedBeginKey,
+    ScanForwardWithOnlyClosedEndKey,
+    ScanForwardWithOnlyOpenedBeginKey,
+    ScanForwardWithOnlyOpenedEndKey,
+    ScanForwardWithSameBeginEndKeys,
+    ScanForwardWithReversedRangeReturnNoRecords,
+    ScanForwardWithNotInsertedClosedBoundaryKeys,
+    ScanForwardWithDeletedClosedBoundaryKeys,
+    ScanForwardWithNotInsertedOpenedBoundaryKeys,
+    ScanForwardWithDeletedOpenedBoundaryKeys,
+    ScanForwardWithDeletedRecordsInRangeSkipThem,
+    ScanForwardWithOutOfRangeClosedBoundaryKeys,
+    ScanForwardWithClosedMiddleRangeOverInternalSMOs,
+    ScanForwardWithOutOfRangeOpenedBoundaryKeys,
+    ScanForwardWithOpenedMiddleRangeOverInternalSMOs,
+    ScanBackwardWithEmptyIndexReturnNoRecords,
+    ScanBackwardWithOnlyClosedBeginKey,
+    ScanBackwardWithOnlyClosedEndKey,
+    ScanBackwardWithOnlyOpenedBeginKey,
+    ScanBackwardWithOnlyOpenedEndKey,
+    ScanBackwardWithSameBeginEndKeys,
+    ScanBackwardWithReversedRangeReturnNoRecords,
+    ScanBackwardWithNotInsertedClosedBoundaryKeys,
+    ScanBackwardWithDeletedClosedBoundaryKeys,
+    ScanBackwardWithNotInsertedOpenedBoundaryKeys,
+    ScanBackwardWithDeletedOpenedBoundaryKeys,
+    ScanBackwardWithDeletedRecordsInRangeSkipThem,
+    ScanBackwardWithOutOfRangeClosedBoundaryKeys,
+    ScanBackwardWithClosedMiddleRangeOverInternalSMOs,
+    ScanBackwardWithOutOfRangeOpenedBoundaryKeys,
+    ScanBackwardWithOpenedMiddleRangeOverInternalSMOs,
+    SequentialWriteWithUniqueKeysSucceed,
+    SequentialWriteWithDuplicateKeysSucceed,
+    SequentialWriteWithDeletedKeysSucceed,
+    ReverseWriteWithUniqueKeysSucceed,
+    ReverseWriteWithDuplicateKeysSucceed,
+    ReverseWriteWithDeletedKeysSucceed,
+    RandomWriteWithUniqueKeysSucceed,
+    RandomWriteWithDuplicateKeysSucceed,
+    RandomWriteWithDeletedKeysSucceed,
+    SequentialUpsertWithUniqueKeysSucceed,
+    SequentialUpsertWithDuplicateKeysSucceed,
+    SequentialUpsertWithDeletedKeysSucceed,
+    ReverseUpsertWithUniqueKeysSucceed,
+    ReverseUpsertWithDuplicateKeysSucceed,
+    ReverseUpsertWithDeletedKeysSucceed,
+    RandomUpsertWithUniqueKeysSucceed,
+    RandomUpsertWithDuplicateKeysSucceed,
+    RandomUpsertWithDeletedKeysSucceed,
+    SequentialInsertWithUniqueKeysSucceed,
+    SequentialInsertWithDuplicateKeysFail,
+    SequentialInsertWithDeletedKeysSucceed,
+    ReverseInsertWithUniqueKeysSucceed,
+    ReverseInsertWithDuplicateKeysFail,
+    ReverseInsertWithDeletedKeysSucceed,
+    RandomInsertWithUniqueKeysSucceed,
+    RandomInsertWithDuplicateKeysFail,
+    RandomInsertWithDeletedKeysSucceed,
+    SequentialUpdateWithDuplicateKeysSucceed,
+    SequentialUpdateWithNotInsertedKeysFail,
+    SequentialUpdateWithDeletedKeysFail,
+    ReverseUpdateWithDuplicateKeysSucceed,
+    ReverseUpdateWithNotInsertedKeysFail,
+    ReverseUpdateWithDeletedKeysFail,
+    RandomUpdateWithDuplicateKeysSucceed,
+    RandomUpdateWithNotInsertedKeysFail,
+    RandomUpdateWithDeletedKeysFail,
+    SequentialDeleteWithDuplicateKeysSucceed,
+    SequentialDeleteWithNotInsertedKeysFail,
+    SequentialDeleteWithDeletedKeysFail,
+    ReverseDeleteWithDuplicateKeysSucceed,
+    ReverseDeleteWithNotInsertedKeysFail,
+    ReverseDeleteWithDeletedKeysFail,
+    RandomDeleteWithDuplicateKeysSucceed,
+    RandomDeleteWithNotInsertedKeysFail,
+    RandomDeleteWithDeletedKeysFail,
+    SequentialDeleteIfWithKeptRecordsFail,
+    SequentialDeleteIfWithNotKeptRecordsSucceed,
+    SequentialDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes,
+    ReverseDeleteIfWithKeptRecordsFail,
+    ReverseDeleteIfWithNotKeptRecordsSucceed,
+    ReverseDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes,
+    RandomDeleteIfWithKeptRecordsFail,
+    RandomDeleteIfWithNotKeptRecordsSucceed,
+    RandomDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes,
+    DeleteIfWithNotInsertedKeysFail,
+    BulkloadWithoutAdditionalWriteOperations,
+    BulkloadWithSequentialWrite,
+    BulkloadWithSequentialInsert,
+    BulkloadWithSequentialUpdate,
+    BulkloadWithSequentialDelete,
+    BulkloadWithReverseWrite,
+    BulkloadWithReverseInsert,
+    BulkloadWithReverseUpdate,
+    BulkloadWithReverseDelete,
+    BulkloadWithRandomWrite,
+    BulkloadWithRandomInsert,
+    BulkloadWithRandomUpdate,
+    BulkloadWithRandomDelete);
 
 }  // namespace dbgroup::index::test
 

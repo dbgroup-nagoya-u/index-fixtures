@@ -38,8 +38,8 @@
 #include <dbgroup/thread/id_manager.hpp>
 
 // local sources
-#include "dbgroup/index_fixtures/common.hpp"
 #include "dbgroup/index_fixtures/index_wrapper.hpp"
+#include "dbgroup/index_fixtures/utility.hpp"
 
 namespace dbgroup::index::test
 {
@@ -761,6 +761,405 @@ class IndexMultiThreadFixture : public testing::Test
   /// @brief An access pattern for testing.
   AccessPattern pattern_{};
 };
+
+/*############################################################################*
+ * Declaration of type-parameterized tests
+ *############################################################################*/
+
+TYPED_TEST_SUITE_P(IndexMultiThreadFixture);
+
+/*############################################################################*
+ * Unit test definitions
+ *############################################################################*/
+
+/*----------------------------------------------------------------------------*
+ * Write operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialWriteWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(!kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialWriteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialWriteWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseWriteWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(!kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseWriteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseWriteWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomWriteWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(!kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomWriteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomWriteWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyWriteWith(kWriteTwice, kWithDelete, kRandom);
+}
+
+/*----------------------------------------------------------------------------*
+ * Upsert operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialUpsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(!kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialUpsertWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialUpsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseUpsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(!kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseUpsertWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseUpsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomUpsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(!kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomUpsertWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomUpsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyUpsertWith(kWriteTwice, kWithDelete, kRandom);
+}
+
+/*----------------------------------------------------------------------------*
+ * Insert operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialInsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(!kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialInsertWithDuplicateKeysFail)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialInsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseInsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(!kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseInsertWithDuplicateKeysFail)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseInsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomInsertWithUniqueKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(!kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomInsertWithDuplicateKeysFail)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomInsertWithDeletedKeysSucceed)
+{
+  TestFixture::VerifyInsertWith(kWriteTwice, kWithDelete, kRandom);
+}
+
+/*----------------------------------------------------------------------------*
+ * Update operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialUpdateWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialUpdateWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(!kWithWrite, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialUpdateWithDeletedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseUpdateWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseUpdateWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(!kWithWrite, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseUpdateWithDeletedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomUpdateWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomUpdateWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(!kWithWrite, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomUpdateWithDeletedKeysFail)
+{
+  TestFixture::VerifyUpdateWith(kWithWrite, kWithDelete, kRandom);
+}
+
+/*----------------------------------------------------------------------------*
+ * Delete operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialDeleteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialDeleteWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(!kWithWrite, !kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, SequentialDeleteWithDeletedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, kWithDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseDeleteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseDeleteWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(!kWithWrite, !kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, ReverseDeleteWithDeletedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, kWithDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomDeleteWithDuplicateKeysSucceed)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomDeleteWithNotInsertedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(!kWithWrite, !kWithDelete, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, RandomDeleteWithDeletedKeysFail)
+{
+  TestFixture::VerifyDeleteWith(kWithWrite, kWithDelete, kRandom);
+}
+
+/*----------------------------------------------------------------------------*
+ * Concurrent Split/Merge
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexMultiThreadFixture, ConcurrentMixedOperationsSucceed)
+{
+  TestFixture::VerifyConcurrentSMOs();
+}
+
+/*----------------------------------------------------------------------------*
+ * Bulkload operation
+ *----------------------------------------------------------------------------*/
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithoutAdditionalWriteOperations)
+{
+  TestFixture::VerifyBulkloadWith(kWithoutWrite, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithSequentialWrite)
+{
+  TestFixture::VerifyBulkloadWith(kWrite, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithSequentialInsert)
+{
+  TestFixture::VerifyBulkloadWith(kInsert, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithSequentialUpdate)
+{
+  TestFixture::VerifyBulkloadWith(kUpdate, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithSequentialDelete)
+{
+  TestFixture::VerifyBulkloadWith(kDelete, kSequential);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithReverseWrite)
+{
+  TestFixture::VerifyBulkloadWith(kWrite, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithReverseInsert)
+{
+  TestFixture::VerifyBulkloadWith(kInsert, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithReverseUpdate)
+{
+  TestFixture::VerifyBulkloadWith(kUpdate, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithReverseDelete)
+{
+  TestFixture::VerifyBulkloadWith(kDelete, kReverse);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithRandomWrite)
+{
+  TestFixture::VerifyBulkloadWith(kWrite, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithRandomInsert)
+{
+  TestFixture::VerifyBulkloadWith(kInsert, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithRandomUpdate)
+{
+  TestFixture::VerifyBulkloadWith(kUpdate, kRandom);
+}
+
+TYPED_TEST_P(IndexMultiThreadFixture, BulkloadWithRandomDelete)
+{
+  TestFixture::VerifyBulkloadWith(kDelete, kRandom);
+}
+
+/*############################################################################*
+ * Registration of type-parameterized tests
+ *############################################################################*/
+
+REGISTER_TYPED_TEST_SUITE_P(  //
+    IndexMultiThreadFixture,
+    SequentialWriteWithUniqueKeysSucceed,
+    SequentialWriteWithDuplicateKeysSucceed,
+    SequentialWriteWithDeletedKeysSucceed,
+    ReverseWriteWithUniqueKeysSucceed,
+    ReverseWriteWithDuplicateKeysSucceed,
+    ReverseWriteWithDeletedKeysSucceed,
+    RandomWriteWithUniqueKeysSucceed,
+    RandomWriteWithDuplicateKeysSucceed,
+    RandomWriteWithDeletedKeysSucceed,
+    SequentialUpsertWithUniqueKeysSucceed,
+    SequentialUpsertWithDuplicateKeysSucceed,
+    SequentialUpsertWithDeletedKeysSucceed,
+    ReverseUpsertWithUniqueKeysSucceed,
+    ReverseUpsertWithDuplicateKeysSucceed,
+    ReverseUpsertWithDeletedKeysSucceed,
+    RandomUpsertWithUniqueKeysSucceed,
+    RandomUpsertWithDuplicateKeysSucceed,
+    RandomUpsertWithDeletedKeysSucceed,
+    SequentialInsertWithUniqueKeysSucceed,
+    SequentialInsertWithDuplicateKeysFail,
+    SequentialInsertWithDeletedKeysSucceed,
+    ReverseInsertWithUniqueKeysSucceed,
+    ReverseInsertWithDuplicateKeysFail,
+    ReverseInsertWithDeletedKeysSucceed,
+    RandomInsertWithUniqueKeysSucceed,
+    RandomInsertWithDuplicateKeysFail,
+    RandomInsertWithDeletedKeysSucceed,
+    SequentialUpdateWithDuplicateKeysSucceed,
+    SequentialUpdateWithNotInsertedKeysFail,
+    SequentialUpdateWithDeletedKeysFail,
+    ReverseUpdateWithDuplicateKeysSucceed,
+    ReverseUpdateWithNotInsertedKeysFail,
+    ReverseUpdateWithDeletedKeysFail,
+    RandomUpdateWithDuplicateKeysSucceed,
+    RandomUpdateWithNotInsertedKeysFail,
+    RandomUpdateWithDeletedKeysFail,
+    SequentialDeleteWithDuplicateKeysSucceed,
+    SequentialDeleteWithNotInsertedKeysFail,
+    SequentialDeleteWithDeletedKeysFail,
+    ReverseDeleteWithDuplicateKeysSucceed,
+    ReverseDeleteWithNotInsertedKeysFail,
+    ReverseDeleteWithDeletedKeysFail,
+    RandomDeleteWithDuplicateKeysSucceed,
+    RandomDeleteWithNotInsertedKeysFail,
+    RandomDeleteWithDeletedKeysFail,
+    ConcurrentMixedOperationsSucceed,
+    BulkloadWithoutAdditionalWriteOperations,
+    BulkloadWithSequentialWrite,
+    BulkloadWithSequentialInsert,
+    BulkloadWithSequentialUpdate,
+    BulkloadWithSequentialDelete,
+    BulkloadWithReverseWrite,
+    BulkloadWithReverseInsert,
+    BulkloadWithReverseUpdate,
+    BulkloadWithReverseDelete,
+    BulkloadWithRandomWrite,
+    BulkloadWithRandomInsert,
+    BulkloadWithRandomUpdate,
+    BulkloadWithRandomDelete);
 
 }  // namespace dbgroup::index::test
 

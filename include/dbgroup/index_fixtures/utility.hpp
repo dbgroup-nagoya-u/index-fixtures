@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef DBGROUP_INDEX_FIXTURES_COMMON_HPP
-#define DBGROUP_INDEX_FIXTURES_COMMON_HPP
+#ifndef DBGROUP_INDEX_FIXTURES_UTILITY_HPP
+#define DBGROUP_INDEX_FIXTURES_UTILITY_HPP
 
 // C++ standard libraries
 #include <bit>
@@ -580,4 +580,4 @@ Equal(  //
   return !kLess(lhs, rhs) && !kLess(rhs, lhs);
 }
 
-#endif  // DBGROUP_INDEX_FIXTURES_COMMON_HPP
+#endif  // DBGROUP_INDEX_FIXTURES_UTILITY_HPP
