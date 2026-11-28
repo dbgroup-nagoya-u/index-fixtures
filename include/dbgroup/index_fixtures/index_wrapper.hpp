@@ -19,6 +19,7 @@
 
 // C++ standard libraries
 #include <array>
+#include <atomic>
 #include <bit>
 #include <cstddef>
 #include <memory>
@@ -33,6 +34,7 @@
 #include <gtest/gtest.h>
 
 // external C++ libraries
+#include <dbgroup/constants.hpp>
 #include <dbgroup/index/concepts.hpp>
 #include <dbgroup/index/utility.hpp>
 
@@ -127,6 +129,28 @@ class IndexWrapper
     }
   }
 
+  /**
+   * @tparam kVal A payload value for keeping records.
+   * @param pay A payload.
+   * @param pay_len The length of a payload.
+   * @retval true If a given payload has `kVal`.
+   * @retval false Otherwise.
+   */
+  template <uint32_t kVal>
+  static auto
+  KeepIfValueIs(  //
+      const WOPtr<Payload>* pay,
+      [[maybe_unused]] const size_t pay_len)  //
+      -> bool
+  {
+    pred_call_num.fetch_add(1, kRelaxed);
+    if constexpr (IsVarLenData<Payload>()) {
+      return DecodeVarPayload(reinterpret_cast<const std::byte*>(pay), pay_len) == kVal;
+    } else {
+      return static_cast<uint32_t>(*pay) == kVal;
+    }
+  }
+
  public:
   /*##########################################################################*
    * Public constants
@@ -149,6 +173,8 @@ class IndexWrapper
 
   static constexpr bool kHasDelete =
       HasDeleteWithBuf<Index, Key, Payload>() || HasDelete<Index, Key, Payload>();
+
+  static constexpr bool kHasDeleteIf = HasDeleteIfWithBuf<Index, Key, Payload>();
 
   /*##########################################################################*
    * Constructors
@@ -290,18 +316,19 @@ class IndexWrapper
 
   void
   Write(  //
-      [[maybe_unused]] const size_t key_id)
+      [[maybe_unused]] const size_t key_id,
+      [[maybe_unused]] const uint32_t val = 1)
   {
     if constexpr (HasWriteWithBuf<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        const InBuf in{1};
+        const InBuf in{val};
         index_->Write(key, GetLength(key), in.pay, in.len, GetMerger());
       }) << "[Write: runtime error]";
     } else if constexpr (HasWrite<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        const InBuf in{1};
+        const InBuf in{val};
         index_->Write(key, in.pay, GetLength(key), GetLegacyMerger());
       }) << "[Write: runtime error]";
     } else {
@@ -310,15 +337,16 @@ class IndexWrapper
   }
 
   auto
-  Upsert(                                    //
-      [[maybe_unused]] const size_t key_id)  //
+  Upsert(  //
+      [[maybe_unused]] const size_t key_id,
+      [[maybe_unused]] const uint32_t val = 1)  //
       -> std::optional<Value>
   {
     std::optional<Value> ret;
     if constexpr (HasUpsertWithBuf<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        const InBuf in{1};
+        const InBuf in{val};
         typename Index::PayloadBuf out;
         if (index_->Upsert(key, GetLength(key), in.pay, in.len, &out, GetMerger())) {
           ret = GetValue(out);
@@ -327,7 +355,7 @@ class IndexWrapper
     } else if constexpr (HasUpsert<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        const InBuf in{1};
+        const InBuf in{val};
         ret = index_->Upsert(key, in.pay, GetLength(key), GetLegacyMerger());
       }) << "[Upsert: runtime error]";
     } else {
@@ -337,15 +365,16 @@ class IndexWrapper
   }
 
   auto
-  Insert(                                    //
-      [[maybe_unused]] const size_t key_id)  //
+  Insert(  //
+      [[maybe_unused]] const size_t key_id,
+      [[maybe_unused]] const uint32_t val = 1)  //
       -> std::optional<Value>
   {
     std::optional<Value> ret;
     if constexpr (HasInsertWithBuf<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        const InBuf in{1};
+        const InBuf in{val};
         typename Index::PayloadBuf out;
         if (!index_->Insert(key, GetLength(key), in.pay, in.len, &out)) {
           ret = GetValue(out);
@@ -354,7 +383,7 @@ class IndexWrapper
     } else if constexpr (HasInsert<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        const InBuf in{1};
+        const InBuf in{val};
         ret = index_->Insert(key, in.pay, GetLength(key));
       }) << "[Insert: runtime error]";
     } else {
@@ -364,15 +393,16 @@ class IndexWrapper
   }
 
   auto
-  Update(                                    //
-      [[maybe_unused]] const size_t key_id)  //
+  Update(  //
+      [[maybe_unused]] const size_t key_id,
+      [[maybe_unused]] const uint32_t val = 1)  //
       -> std::optional<Value>
   {
     std::optional<Value> ret;
     if constexpr (HasUpdateWithBuf<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        const InBuf in{1};
+        const InBuf in{val};
         typename Index::PayloadBuf out;
         if (index_->Update(key, GetLength(key), in.pay, in.len, &out, GetMerger())) {
           ret = GetValue(out);
@@ -381,7 +411,7 @@ class IndexWrapper
     } else if constexpr (HasUpdate<Index, Key, Payload>()) {
       EXPECT_NO_THROW({
         const auto& key = keys_.at(key_id);
-        const InBuf in{1};
+        const InBuf in{val};
         ret = index_->Update(key, in.pay, GetLength(key), GetLegacyMerger());
       }) << "[Update: runtime error]";
     } else {
@@ -415,8 +445,58 @@ class IndexWrapper
     return ret;
   }
 
+  /**
+   * @brief Delete a record unless its payload has a given value.
+   *
+   * @tparam kKeepVal A payload value for keeping records.
+   * @param key_id The ID of a target key.
+   * @return The deleted value if a record is deleted.
+   */
+  template <uint32_t kKeepVal>
+  auto
+  DeleteIf(                                  //
+      [[maybe_unused]] const size_t key_id)  //
+      -> std::optional<Value>
+  {
+    std::optional<Value> ret;
+    if constexpr (kHasDeleteIf) {
+      EXPECT_NO_THROW({
+        const auto& key = keys_.at(key_id);
+        typename Index::PayloadBuf out;
+        if (index_->Delete(key, GetLength(key), &out, &KeepIfValueIs<kKeepVal>)) {
+          ret = GetValue(out);
+        }
+      }) << "[DeleteIf: runtime error]";
+    } else {
+      throw std::runtime_error{"The conditional delete operation it not implemented."};
+    }
+    return ret;
+  }
+
+  /**
+   * @return The number of calls of predicates given to `DeleteIf`.
+   */
+  [[nodiscard]]
+  static auto
+  GetPredicateCallNum() noexcept  //
+      -> size_t
+  {
+    return pred_call_num.load(kRelaxed);
+  }
+
+  /**
+   * @brief Reset the number of calls of predicates given to `DeleteIf`.
+   *
+   */
+  static void
+  ResetPredicateCallNum() noexcept
+  {
+    pred_call_num.store(0, kRelaxed);
+  }
+
   void
-  Bulkload()
+  Bulkload(  //
+      [[maybe_unused]] const uint32_t val = 1)
   {
     if constexpr (HasBulkload<Index, Key, Payload>()) {
       std::vector<InBuf> payloads{};
@@ -425,7 +505,7 @@ class IndexWrapper
       entries.reserve(kExecNum);
       for (size_t i = 0; i < kExecNum; ++i) {
         const auto& key = keys_.at(i);
-        const auto& in = payloads.emplace_back(1);
+        const auto& in = payloads.emplace_back(val);
         entries.emplace_back(key, in.pay, GetLength(key), in.len);
       }
 
@@ -447,6 +527,9 @@ class IndexWrapper
 
   /// @brief Actual keys.
   const std::vector<Key>& keys_{};
+
+  /// @brief The number of calls of predicates given to `DeleteIf`.
+  inline static std::atomic_size_t pred_call_num{};
 };
 
 }  // namespace dbgroup::index::test

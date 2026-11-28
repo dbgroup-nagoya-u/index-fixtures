@@ -102,6 +102,10 @@ constexpr bool kWithWrite = true;
 
 constexpr bool kWithDelete = true;
 
+constexpr bool kForwardScan = true;
+
+constexpr bool kKeepRecords = true;
+
 #ifdef DBGROUP_TEST_DISABLE_RECORD_MERGING
 constexpr bool kDisableRecordMerging = true;
 #else
@@ -565,11 +569,11 @@ operator<<(  //
   return os;
 }
 
-template <class Comp, class T>
+template <class Comp, class T, class U>
 constexpr auto
 Equal(  //
     const T& lhs,
-    const T& rhs)  //
+    const U& rhs)  //
     -> bool
 {
   constexpr Comp kLess{};

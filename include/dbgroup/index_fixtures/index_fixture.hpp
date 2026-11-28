@@ -21,7 +21,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <memory>
+#include <optional>
 #include <random>
 #include <vector>
 
@@ -320,6 +322,143 @@ class IndexFixture : public ::testing::Test
     }
   }
 
+  /**
+   * @param begin The first ID.
+   * @param end The ID just after the last one.
+   * @param step The step between IDs.
+   * @return IDs in [begin, end) with a given step.
+   */
+  static auto
+  MakeIDs(  //
+      const size_t begin,
+      const size_t end,
+      const size_t step = 1)  //
+      -> std::vector<size_t>
+  {
+    std::vector<size_t> ids{};
+    for (auto id = begin; id < end; id += step) {
+      ids.emplace_back(id);
+    }
+    return ids;
+  }
+
+  /**
+   * @brief Write (or insert) records with given IDs.
+   *
+   * @param ids Target IDs.
+   * @param val A payload value.
+   */
+  void
+  WriteRecords(  //
+      const std::vector<size_t>& ids,
+      const uint32_t val = 1)
+  {
+    std::cout << "  [dbgroup] initialization...\n";
+    for (const auto id : ids) {
+      if (HasFailure()) return;
+      if constexpr (IndexWrapper_t::kHasWrite) {
+        index_->Write(id, val);
+      } else {
+        index_->Insert(id, val);
+      }
+    }
+  }
+
+  /**
+   * @brief Delete records with given IDs.
+   *
+   * @param ids Target IDs.
+   */
+  void
+  DeleteRecords(  //
+      const std::vector<size_t>& ids)
+  {
+    for (const auto id : ids) {
+      if (HasFailure()) return;
+      ASSERT_TRUE(index_->Delete(id)) << "[Delete: RC]";
+    }
+  }
+
+  /**
+   * @brief Verify a range scan with given boundary keys.
+   *
+   * @param forward A flag for scanning in forward order.
+   * @param b_id The ID of a begin key (if exist).
+   * @param b_closed A flag for including the begin key.
+   * @param e_id The ID of an end key (if exist).
+   * @param e_closed A flag for including the end key.
+   * @param expected_ids The IDs of records to be scanned in ascending order.
+   * @param expected_val The expected value of scanned payloads.
+   */
+  void
+  VerifyScanRange(  //
+      const bool forward,
+      const std::optional<size_t>& b_id,
+      const bool b_closed,
+      const std::optional<size_t>& e_id,
+      const bool e_closed,
+      const std::vector<size_t>& expected_ids,
+      const uint32_t expected_val = 1)
+  {
+    if (HasFailure()) return;
+
+    auto verify = [&](auto&& iter) {
+      const auto num = expected_ids.size();
+      size_t n = 0;
+      for (; !HasFailure() && iter && n < num; ++iter, ++n) {
+        const auto id = expected_ids[forward ? n : num - 1 - n];
+        const auto& [key, _] = *iter;
+        ASSERT_TRUE(Equal<Comp>(key, keys[id])) << "[Scan: key]";
+        ASSERT_EQ(GetPayloadValue<Payload>(iter), expected_val) << "[Scan: payload]";
+      }
+      ASSERT_EQ(n, num) << "[Scan: # of records]";
+      ASSERT_FALSE(iter) << "[Scan: iterator]";
+    };
+    if (forward) {
+      verify(index_->Scan(b_id, b_closed, e_id, e_closed));
+    } else {
+      verify(index_->ScanBackward(b_id, b_closed, e_id, e_closed));
+    }
+  }
+
+  /**
+   * @param ids The IDs of stored records in ascending order.
+   * @param b_id The ID of a begin key (if exist).
+   * @param b_closed A flag for including the begin key.
+   * @param e_id The ID of an end key (if exist).
+   * @param e_closed A flag for including the end key.
+   * @return The IDs of stored records in a given range.
+   */
+  static auto
+  FilterIDs(  //
+      const std::vector<size_t>& ids,
+      const std::optional<size_t>& b_id,
+      const bool b_closed,
+      const std::optional<size_t>& e_id,
+      const bool e_closed)  //
+      -> std::vector<size_t>
+  {
+    std::vector<size_t> ret{};
+    for (const auto id : ids) {
+      if (b_id && (id < *b_id || (id == *b_id && !b_closed))) continue;
+      if (e_id && (id > *e_id || (id == *e_id && !e_closed))) continue;
+      ret.emplace_back(id);
+    }
+    return ret;
+  }
+
+  /**
+   * @retval true If this index cannot perform scans in a given direction.
+   * @retval false Otherwise.
+   */
+  static constexpr auto
+  CannotScan(  //
+      const bool forward) noexcept
+  {
+    return (forward ? !HasScan<Index, Key, Payload>() : !HasScanBackward<Index, Key, Payload>())
+           || (!IndexWrapper_t::kHasWrite && !IndexWrapper_t::kHasInsert);
+  }
+
   /*##########################################################################*
    * Functions for test definitions
    *##########################################################################*/
@@ -566,6 +705,244 @@ class IndexFixture : public ::testing::Test
     VerifyRead(kExpectFailed, expected_val);
     VerifyScanForward(kExecNum, kExpectFailed, expected_val);
     VerifyScanBackward(kExecNum, kExpectFailed, expected_val);
+  }
+
+  void
+  VerifyScanWithEmptyIndex(  //
+      const bool forward)
+  {
+    if (CannotScan(forward)) GTEST_SKIP();
+
+    Preprocess();
+    VerifyScanRange(forward, std::nullopt, kClosed, std::nullopt, kClosed, {});
+    VerifyScanRange(forward, 0, kClosed, kExecNum - 1, kClosed, {});
+  }
+
+  void
+  VerifyScanWithOnlyBeginKey(  //
+      const bool forward,
+      const bool closed)
+  {
+    if (CannotScan(forward)) GTEST_SKIP();
+
+    Preprocess();
+    const auto& ids = MakeIDs(0, kExecNum);
+    WriteRecords(ids);
+
+    const size_t b_id = kExecNum / 2;
+    const auto& expected = FilterIDs(ids, b_id, closed, std::nullopt, kClosed);
+    VerifyScanRange(forward, b_id, closed, std::nullopt, kClosed, expected);
+  }
+
+  void
+  VerifyScanWithOnlyEndKey(  //
+      const bool forward,
+      const bool closed)
+  {
+    if (CannotScan(forward)) GTEST_SKIP();
+
+    Preprocess();
+    const auto& ids = MakeIDs(0, kExecNum);
+    WriteRecords(ids);
+
+    const size_t e_id = kExecNum / 2;
+    const auto& expected = FilterIDs(ids, std::nullopt, kClosed, e_id, closed);
+    VerifyScanRange(forward, std::nullopt, kClosed, e_id, closed, expected);
+  }
+
+  void
+  VerifyScanWithSameBeginEndKeys(  //
+      const bool forward)
+  {
+    if (CannotScan(forward)) GTEST_SKIP();
+
+    Preprocess();
+    WriteRecords(MakeIDs(0, kExecNum));
+
+    const size_t id = kExecNum / 2;
+    VerifyScanRange(forward, id, kClosed, id, kClosed, {id});
+    VerifyScanRange(forward, id, kClosed, id, kOpen, {});
+    VerifyScanRange(forward, id, kOpen, id, kClosed, {});
+    VerifyScanRange(forward, id, kOpen, id, kOpen, {});
+  }
+
+  void
+  VerifyScanWithReversedRange(  //
+      const bool forward)
+  {
+    if (CannotScan(forward)) GTEST_SKIP();
+
+    Preprocess();
+    WriteRecords(MakeIDs(0, kExecNum));
+
+    const size_t b_id = kExecNum / 2 + 1;
+    const size_t e_id = kExecNum / 2 - 1;
+    VerifyScanRange(forward, b_id, kClosed, e_id, kClosed, {});
+  }
+
+  void
+  VerifyScanWithNotInsertedBoundaryKeys(  //
+      const bool forward,
+      const bool closed)
+  {
+    if (CannotScan(forward)) GTEST_SKIP();
+
+    Preprocess();
+    const auto& ids = MakeIDs(0, kExecNum, 2);  // only even IDs
+    WriteRecords(ids);
+
+    const size_t b_id = (kExecNum / 4) | 1UL;  // odd IDs
+    const size_t e_id = (kExecNum / 4 * 3) | 1UL;
+    const auto& expected = FilterIDs(ids, b_id, closed, e_id, closed);
+    VerifyScanRange(forward, b_id, closed, e_id, closed, expected);
+  }
+
+  void
+  VerifyScanWithDeletedBoundaryKeys(  //
+      const bool forward,
+      const bool closed)
+  {
+    if (CannotScan(forward) || !IndexWrapper_t::kHasDelete) GTEST_SKIP();
+
+    Preprocess();
+    WriteRecords(MakeIDs(0, kExecNum));
+
+    const size_t b_id = kExecNum / 4;
+    const size_t e_id = kExecNum / 4 * 3;
+    DeleteRecords({b_id, e_id});
+
+    auto ids = MakeIDs(0, kExecNum);
+    std::erase_if(ids, [&](const size_t id) { return id == b_id || id == e_id; });
+    const auto& expected = FilterIDs(ids, b_id, closed, e_id, closed);
+    VerifyScanRange(forward, b_id, closed, e_id, closed, expected);
+  }
+
+  void
+  VerifyScanWithDeletedRecordsInRange(  //
+      const bool forward)
+  {
+    if (CannotScan(forward) || !IndexWrapper_t::kHasDelete) GTEST_SKIP();
+
+    Preprocess();
+    WriteRecords(MakeIDs(0, kExecNum));
+    DeleteRecords(MakeIDs(1, kExecNum, 2));  // delete odd IDs
+
+    const auto& ids = MakeIDs(0, kExecNum, 2);
+    VerifyScanRange(forward, std::nullopt, kClosed, std::nullopt, kClosed, ids);
+
+    const size_t b_id = kExecNum / 4;
+    const size_t e_id = kExecNum / 4 * 3;
+    const auto& expected = FilterIDs(ids, b_id, kClosed, e_id, kClosed);
+    VerifyScanRange(forward, b_id, kClosed, e_id, kClosed, expected);
+  }
+
+  void
+  VerifyScanWithOutOfRangeBoundaryKeys(  //
+      const bool forward,
+      const bool closed)
+  {
+    if (CannotScan(forward)) GTEST_SKIP();
+
+    Preprocess();
+    const auto& ids = MakeIDs(1, kExecNum - 1);  // exclude the minimum/maximum keys
+    WriteRecords(ids);
+    VerifyScanRange(forward, 0, closed, kExecNum - 1, closed, ids);
+  }
+
+  void
+  VerifyScanWithMiddleRange(  //
+      const bool forward,
+      const bool closed)
+  {
+    if (CannotScan(forward)) GTEST_SKIP();
+
+    Preprocess();
+    const auto& ids = MakeIDs(0, kRecNumWithInternalSMOs);
+    WriteRecords(ids);
+
+    const size_t b_id = kRecNumWithInternalSMOs / 3 + 7;
+    const size_t e_id = kRecNumWithInternalSMOs / 3 * 2 + 3;
+    const auto& expected = FilterIDs(ids, b_id, closed, e_id, closed);
+    VerifyScanRange(forward, b_id, closed, e_id, closed, expected);
+  }
+
+  void
+  VerifyDeleteIfWith(  //
+      const bool keep,
+      const AccessPattern pattern)
+  {
+    if (!IndexWrapper_t::kHasDeleteIf || !IndexWrapper_t::kHasRead) GTEST_SKIP();
+
+    Preprocess(pattern);
+    WriteRecords(MakeIDs(0, kExecNum));
+
+    std::cout << "  [dbgroup] delete if...\n";
+    for (size_t i = 0; !HasFailure() && i < exec_num_; ++i) {
+      const auto id = target_ids_->at(i);
+      const auto& ret = keep ? index_->template DeleteIf<1>(id)  //
+                             : index_->template DeleteIf<2>(id);
+      if (keep) {
+        ASSERT_FALSE(ret) << "[DeleteIf: RC]";
+      } else {
+        ASSERT_EQ(ret, 1U) << "[DeleteIf: returned value]";
+      }
+    }
+
+    VerifyRead(keep, 1);
+    VerifyScanForward(kExecNum, keep, 1);
+    VerifyScanBackward(kExecNum, keep, 1);
+  }
+
+  void
+  VerifyDeleteIfWithNotInsertedKeys()
+  {
+    if (!IndexWrapper_t::kHasDeleteIf) GTEST_SKIP();
+
+    Preprocess();
+    IndexWrapper_t::ResetPredicateCallNum();
+    for (size_t id = 0; !HasFailure() && id < kExecNum; ++id) {
+      ASSERT_FALSE(index_->template DeleteIf<1>(id)) << "[DeleteIf: RC]";
+    }
+    ASSERT_EQ(IndexWrapper_t::GetPredicateCallNum(), 0) << "[DeleteIf: predicate calls]";
+  }
+
+  void
+  VerifyDeleteIfWithMixedRecords(  //
+      const AccessPattern pattern)
+  {
+    if (!IndexWrapper_t::kHasDeleteIf || !IndexWrapper_t::kHasRead) GTEST_SKIP();
+
+    Preprocess(pattern);
+    const auto& kept_ids = MakeIDs(0, kExecNum, 2);
+    WriteRecords(kept_ids, 2);
+    WriteRecords(MakeIDs(1, kExecNum, 2), 1);
+
+    std::cout << "  [dbgroup] delete if...\n";
+    for (size_t i = 0; !HasFailure() && i < exec_num_; ++i) {
+      const auto id = target_ids_->at(i);
+      const auto& ret = index_->template DeleteIf<2>(id);
+      if (id % 2 == 0) {
+        ASSERT_FALSE(ret) << "[DeleteIf: RC]";
+      } else {
+        ASSERT_EQ(ret, 1U) << "[DeleteIf: returned value]";
+      }
+    }
+
+    std::cout << "  [dbgroup] read...\n";
+    for (size_t id = 0; !HasFailure() && id < kExecNum; ++id) {
+      const auto& ret = index_->Read(id);
+      if (id % 2 == 0) {
+        ASSERT_EQ(ret, 2U) << "[Read: returned value]";
+      } else {
+        ASSERT_FALSE(ret) << "[Read: RC]";
+      }
+    }
+    if (!CannotScan(kForwardScan)) {
+      VerifyScanRange(kForwardScan, std::nullopt, kClosed, std::nullopt, kClosed, kept_ids, 2);
+    }
+    if (!CannotScan(!kForwardScan)) {
+      VerifyScanRange(!kForwardScan, std::nullopt, kClosed, std::nullopt, kClosed, kept_ids, 2);
+    }
   }
 
   void
