@@ -86,7 +86,7 @@ if(NOT TARGET dbgroup::${PROJECT_NAME})
   FetchContent_Declare(
     googletest
     GIT_REPOSITORY "https://github.com/google/googletest"
-    GIT_TAG "52eb8108c5bdec04579160ae17225d66034bd723" # v1.17.0
+    GIT_TAG "063de7e9578f82b369302001269680b4b1553359" # v1.18.0
   )
   FetchContent_MakeAvailable(googletest)
 
@@ -94,7 +94,7 @@ if(NOT TARGET dbgroup::${PROJECT_NAME})
   FetchContent_Declare(
     cpp-utility
     GIT_REPOSITORY "https://github.com/dbgroup-nagoya-u/cpp-utility"
-    GIT_TAG "8da07347db75c1498a849a8817534590ceb67738"
+    GIT_TAG "2ea63fda08a441b29c4545ae9ebd53c2709d3382" # v0.2x.0
   )
   FetchContent_MakeAvailable(cpp-utility)
 
@@ -109,7 +109,7 @@ if(NOT TARGET dbgroup::${PROJECT_NAME})
       FetchContent_Declare(
         mimalloc
         GIT_REPOSITORY "https://github.com/microsoft/mimalloc"
-        GIT_TAG "30b2d9d89099bee08e9f67a1ffb3e12e7ba45227" # v3.3.2
+        GIT_TAG "1c842769cd1ef35f044f659804806505b58f0b48" # v3.7.1
       )
       FetchContent_MakeAvailable(mimalloc)
     endif()
