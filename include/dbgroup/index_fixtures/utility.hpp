@@ -78,6 +78,9 @@ constexpr size_t kWorkerNum = kThreadNum * kNodeNum;
 /// @brief The interval of garbage collection [ms] for indexes that can set it.
 constexpr size_t kGCInterval = 10;
 
+/// @brief The page size for indexes that can set it (0 for their default values).
+constexpr size_t kPageSize = (DBGROUP_TEST_PAGE_SIZE);
+
 /// @brief A flag for making Write/Upsert/Update operations overwrite records.
 #ifdef DBGROUP_TEST_DISABLE_RECORD_MERGING
 constexpr bool kDisableRecordMerging = true;

@@ -135,16 +135,30 @@ class IndexWrapper
    * @return A constructed index.
    * @note If an index has a builder with `SetGCInterval`, this function sets
    * the interval of garbage collection to `kGCInterval`.
+   * @note If an index has a builder with `SetPageSize` and `kPageSize` is not
+   * zero, this function sets the page size to `kPageSize`.
    */
   static auto
   MakeIndex()  //
       -> std::unique_ptr<Index>
   {
-    constexpr bool kHasGCIntervalBuilder = requires(typename Index::Builder& builder) {
-      { builder.SetGCInterval(kGCInterval).Build() } -> std::convertible_to<std::unique_ptr<Index>>;
+    constexpr bool kHasBuilder = requires(typename Index::Builder& builder) {
+      { builder.Build() } -> std::convertible_to<std::unique_ptr<Index>>;
     };
-    if constexpr (kHasGCIntervalBuilder) {
-      return typename Index::Builder{}.SetGCInterval(kGCInterval).Build();
+    if constexpr (kHasBuilder) {
+      using Builder = typename Index::Builder;
+      constexpr bool kHasGCInterval =
+          requires(Builder& builder) { builder.SetGCInterval(kGCInterval); };
+      constexpr bool kHasPageSize = requires(Builder& builder) { builder.SetPageSize(kPageSize); };
+
+      Builder builder{};
+      if constexpr (kHasGCInterval) {
+        builder.SetGCInterval(kGCInterval);
+      }
+      if constexpr (kHasPageSize && kPageSize > 0) {
+        builder.SetPageSize(kPageSize);
+      }
+      return builder.Build();
     } else {
       return std::make_unique<Index>();
     }

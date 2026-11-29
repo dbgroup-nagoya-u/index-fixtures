@@ -8,6 +8,7 @@ This repository is a collection of fixtures for testing index implementations.
 - `DBGROUP_TEST_DISABLE_SCAN_VERIFIER_TEST`: Disable scan verification (avoiding phantom read) tests (default `ON`).
 - `DBGROUP_TEST_THREAD_NUM`: The maximum number of threads to perform unit tests (default `2`).
 - `DBGROUP_TEST_EXEC_NUM`: The number of executions per a thread (default `1E5`).
+- `DBGROUP_TEST_PAGE_SIZE`: The page size for indexes whose builders have `SetPageSize` (default `0`, i.e., the default page size of each index).
 - `DBGROUP_TEST_MAX_VARLEN_KEY_SIZE`: The expected maximum size of a variable-length key (default `32`).
 - `DBGROUP_TEST_MAX_VARLEN_PAYLOAD_SIZE`: The expected maximum size of a variable-length payload (default `32`).
 - `DBGROUP_TEST_RANDOM_SEED`: A fixed seed value to reproduce unit tests (default `0`).
