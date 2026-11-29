@@ -155,21 +155,27 @@ class IndexWrapper
    * Public constants
    *##########################################################################*/
 
+  /// @brief A flag for indicating that an index has Read operations.
   static constexpr bool kHasRead =
       HasReadWithBuf<Index, Key, Payload>() || HasRead<Index, Key, Payload>();
 
+  /// @brief A flag for indicating that an index has Write operations.
   static constexpr bool kHasWrite =
       HasWriteWithBuf<Index, Key, Payload>() || HasWrite<Index, Key, Payload>();
 
+  /// @brief A flag for indicating that an index has Upsert operations.
   static constexpr bool kHasUpsert =
       HasUpsertWithBuf<Index, Key, Payload>() || HasUpsert<Index, Key, Payload>();
 
+  /// @brief A flag for indicating that an index has Insert operations.
   static constexpr bool kHasInsert =
       HasInsertWithBuf<Index, Key, Payload>() || HasInsert<Index, Key, Payload>();
 
+  /// @brief A flag for indicating that an index has Update operations.
   static constexpr bool kHasUpdate =
       HasUpdateWithBuf<Index, Key, Payload>() || HasUpdate<Index, Key, Payload>();
 
+  /// @brief A flag for indicating that an index has Delete operations.
   static constexpr bool kHasDelete =
       HasDeleteWithBuf<Index, Key, Payload>() || HasDelete<Index, Key, Payload>();
 

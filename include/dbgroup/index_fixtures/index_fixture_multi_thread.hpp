@@ -65,8 +65,13 @@ class IndexMultiThreadFixture : public testing::Test
    * Internal constants
    *##########################################################################*/
 
+  /// @brief The number of records read by each scan in concurrent SMO tests.
   static constexpr size_t kScanSize = 1000;
+
+  /// @brief The payload value after all the workers write each key once.
   static constexpr uint32_t kInitVal = kDisableRecordMerging ? 1 : kWorkerNum;
+
+  /// @brief The increment of payload values after all the workers update each key.
   static constexpr uint32_t kUpdDelta = kDisableRecordMerging ? 0 : kWorkerNum;
 
   /*##########################################################################*

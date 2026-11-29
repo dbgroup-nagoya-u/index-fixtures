@@ -53,32 +53,48 @@ namespace test
  * Constants for testing
  *############################################################################*/
 
-enum AccessPattern : uint8_t {
-  kSequential,
-  kReverse,
-  kRandom,
-};
+/*----------------------------------------------------------------------------*
+ * Test configurations
+ *----------------------------------------------------------------------------*/
 
-enum WriteOperation : uint8_t {
-  kWrite,
-  kUpsert,
-  kInsert,
-  kUpdate,
-  kDelete,
-  kWithoutWrite,
-};
-
+/// @brief The number of executions per a thread.
 constexpr size_t kExecNum = (DBGROUP_TEST_EXEC_NUM);
 
+/// @brief A fixed seed value to reproduce unit tests.
 constexpr size_t kRandomSeed = (DBGROUP_TEST_RANDOM_SEED);
 
+/// @brief The maximum number of threads to perform unit tests.
 constexpr size_t kThreadNum = (DBGROUP_TEST_THREAD_NUM);
 
+/// @brief The number of servers in a cluster (for distributed indexes).
 constexpr size_t kNodeNum = (DBGROUP_TEST_DISTRIBUTED_INDEX_NODE_NUM);
 
+/// @brief The ID of this server in a cluster (for distributed indexes).
 constexpr size_t kNodeID = (DBGROUP_TEST_DISTRIBUTED_INDEX_NODE_ID);
 
+/// @brief The total number of worker threads in a cluster.
 constexpr size_t kWorkerNum = kThreadNum * kNodeNum;
+
+/// @brief The interval of garbage collection [ms] for indexes that can set it.
+constexpr size_t kGCInterval = 10;
+
+/// @brief A flag for making Write/Upsert/Update operations overwrite records.
+#ifdef DBGROUP_TEST_DISABLE_RECORD_MERGING
+constexpr bool kDisableRecordMerging = true;
+#else
+constexpr bool kDisableRecordMerging = false;
+#endif
+
+/// @brief A flag for disabling scan verification (avoiding phantom read) tests.
+#ifdef DBGROUP_TEST_DISABLE_SCAN_VERIFIER_TEST
+constexpr bool kDisableScanVerifyTest = true;
+#else
+constexpr bool kDisableScanVerifyTest = false;
+#endif
+
+/*----------------------------------------------------------------------------*
+ * Variable-length data
+ *----------------------------------------------------------------------------*/
 
 /// @brief The expected maximum length of variable-length keys.
 constexpr size_t kVarKeyLength = (DBGROUP_TEST_MAX_VARLEN_KEY_SIZE);
@@ -86,6 +102,7 @@ constexpr size_t kVarKeyLength = (DBGROUP_TEST_MAX_VARLEN_KEY_SIZE);
 /// @brief The expected maximum length of variable-length payloads.
 constexpr size_t kVarPayLength = (DBGROUP_TEST_MAX_VARLEN_PAYLOAD_SIZE);
 
+/// @brief The number of padding characters appended to deepen variable-length keys.
 constexpr int32_t kPadNum = kVarKeyLength / 10;
 
 /// @brief The length of headers (a value and a length) in variable-length payloads.
@@ -97,34 +114,66 @@ static_assert(kVarPayLength >= kVarPayHeaderLen,
 /// @brief A value for indicating broken variable-length payloads.
 constexpr uint64_t kBrokenPayload = std::numeric_limits<uint64_t>::max();
 
-/// @brief The interval of garbage collection [ms] for indexes that can set it.
-constexpr size_t kGCInterval = 10;
+/*----------------------------------------------------------------------------*
+ * Test patterns
+ *----------------------------------------------------------------------------*/
 
+/**
+ * @brief The order of target keys in each test.
+ *
+ */
+enum AccessPattern : uint8_t {
+  /// @brief Access keys in ascending order.
+  kSequential,
+  /// @brief Access keys in descending order.
+  kReverse,
+  /// @brief Access keys in random order.
+  kRandom,
+};
+
+/**
+ * @brief Write operations performed after bulkloading.
+ *
+ */
+enum WriteOperation : uint8_t {
+  /// @brief Perform write operations.
+  kWrite,
+  /// @brief Perform upsert operations.
+  kUpsert,
+  /// @brief Perform insert operations.
+  kInsert,
+  /// @brief Perform update operations.
+  kUpdate,
+  /// @brief Perform delete operations.
+  kDelete,
+  /// @brief Perform no write operations.
+  kWithoutWrite,
+};
+
+/*----------------------------------------------------------------------------*
+ * Readable flags for test arguments
+ *----------------------------------------------------------------------------*/
+
+/// @brief A flag for indicating that operations should succeed.
 constexpr bool kExpectSuccess = true;
 
+/// @brief A flag for indicating that operations should fail.
 constexpr bool kExpectFailed = false;
 
+/// @brief A flag for indicating that a scan has range conditions.
 constexpr bool kHasRange = true;
 
+/// @brief A flag for writing the same keys twice.
 constexpr bool kWriteTwice = true;
 
+/// @brief A flag for writing records before target operations.
 constexpr bool kWithWrite = true;
 
+/// @brief A flag for deleting written records before target operations.
 constexpr bool kWithDelete = true;
 
+/// @brief A flag for scanning records in ascending order.
 constexpr bool kForwardScan = true;
-
-#ifdef DBGROUP_TEST_DISABLE_RECORD_MERGING
-constexpr bool kDisableRecordMerging = true;
-#else
-constexpr bool kDisableRecordMerging = false;
-#endif
-
-#ifdef DBGROUP_TEST_DISABLE_SCAN_VERIFIER_TEST
-constexpr bool kDisableScanVerifyTest = true;
-#else
-constexpr bool kDisableScanVerifyTest = false;
-#endif
 
 /*############################################################################*
  * Global utility classes

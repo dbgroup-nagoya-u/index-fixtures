@@ -62,9 +62,16 @@ class IndexFixture : public ::testing::Test
    * Internal constants
    *##########################################################################*/
 
+  /// @brief The number of records that do not cause any SMOs.
   static constexpr size_t kRecNumWithoutSMOs = 10;
+
+  /// @brief The number of records that cause SMOs of leaf nodes.
   static constexpr size_t kRecNumWithLeafSMOs = 1000;
+
+  /// @brief The number of records that cause SMOs of internal nodes.
   static constexpr size_t kRecNumWithInternalSMOs = 30000;
+
+  /// @brief The increment of payload values by each Write/Upsert/Update.
   static constexpr uint32_t kUpdDelta = kDisableRecordMerging ? 0 : 1;
 
   /*##########################################################################*
