@@ -80,12 +80,19 @@ constexpr size_t kNodeID = (DBGROUP_TEST_DISTRIBUTED_INDEX_NODE_ID);
 
 constexpr size_t kWorkerNum = kThreadNum * kNodeNum;
 
-constexpr size_t kVarDataLength = (DBGROUP_TEST_MAX_VARLEN_DATA_SIZE);
+/// @brief The expected maximum length of variable-length keys.
+constexpr size_t kVarKeyLength = (DBGROUP_TEST_MAX_VARLEN_KEY_SIZE);
 
-constexpr int32_t kPadNum = kVarDataLength / 10;
+/// @brief The expected maximum length of variable-length payloads.
+constexpr size_t kVarPayLength = (DBGROUP_TEST_MAX_VARLEN_PAYLOAD_SIZE);
+
+constexpr int32_t kPadNum = kVarKeyLength / 10;
 
 /// @brief The length of headers (a value and a length) in variable-length payloads.
 constexpr size_t kVarPayHeaderLen = 2 * sizeof(uint64_t);
+
+static_assert(kVarPayLength >= kVarPayHeaderLen,
+              "DBGROUP_TEST_MAX_VARLEN_PAYLOAD_SIZE must be at least 16 bytes.");
 
 /// @brief A value for indicating broken variable-length payloads.
 constexpr uint64_t kBrokenPayload = std::numeric_limits<uint64_t>::max();
@@ -133,7 +140,7 @@ struct IndexInfo {
 };
 
 struct VarData {
-  char data[kVarDataLength]{};
+  char data[kVarKeyLength]{};
 };
 
 template <class Key, class Payload>
@@ -357,7 +364,7 @@ struct VarPay {
  * @brief Encode a value into a variable-length payload with a random length.
  *
  * @param val A value to be encoded.
- * @param buf A destination buffer of `kVarDataLength` bytes.
+ * @param buf A destination buffer of `kVarPayLength` bytes.
  * @return The length of an encoded payload.
  */
 inline auto
@@ -367,7 +374,7 @@ EncodeVarPayload(  //
     -> size_t
 {
   thread_local std::mt19937_64 rand_engine{std::random_device{}()};
-  const uint64_t len = kVarPayHeaderLen + (rand_engine() % (kVarDataLength - kVarPayHeaderLen + 1));
+  const uint64_t len = kVarPayHeaderLen + (rand_engine() % (kVarPayLength - kVarPayHeaderLen + 1));
   std::memcpy(buf, &val, sizeof(uint64_t));
   std::memcpy(buf + sizeof(uint64_t), &len, sizeof(uint64_t));
   for (size_t i = kVarPayHeaderLen; i < len; ++i) {
@@ -389,7 +396,7 @@ DecodeVarPayload(  //
     const size_t len)  //
     -> uint64_t
 {
-  if (len < kVarPayHeaderLen || len > kVarDataLength) return kBrokenPayload;
+  if (len < kVarPayHeaderLen || len > kVarPayLength) return kBrokenPayload;
 
   uint64_t val{};
   uint64_t enc_len{};
@@ -443,7 +450,7 @@ CreateDummyString(  // NOLINT
     size_t& i,
     VarData& base)
 {
-  if (base_level > kVarDataLength - 2) return;
+  if (base_level > kVarKeyLength - 2) return;
 
   constexpr char kPad = '0';
   constexpr int32_t kDigitsNum = 10;
@@ -453,10 +460,10 @@ CreateDummyString(  // NOLINT
     base.data[level] = '\0';
 
     auto* const data = std::bit_cast<char*>(var_arr + i);
-    std::memcpy(data, &base, kVarDataLength);
+    std::memcpy(data, &base, kVarKeyLength);
     data_vec.emplace_back(data);
     if (++i >= data_num) return;
-    if (level > kVarDataLength - kPadNum) continue;
+    if (level > kVarKeyLength - kPadNum) continue;
 
     for (int32_t k = 0; k < kPadNum; ++k) {
       base.data[level++] = kPad;
@@ -477,7 +484,7 @@ PrepareTestData(            //
   if constexpr (std::is_same_v<T, char*>) {
     auto* const var_arr = new VarData[data_num];
     VarData base{};
-    std::memset(static_cast<void*>(base.data), 0, kVarDataLength);
+    std::memset(static_cast<void*>(base.data), 0, kVarKeyLength);
 
     size_t count = 0;
     CreateDummyString(data_num, 0, data_vec, var_arr, count, base);

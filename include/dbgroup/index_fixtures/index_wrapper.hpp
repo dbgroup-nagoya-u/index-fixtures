@@ -92,7 +92,7 @@ class IndexWrapper
       }
     }
 
-    alignas(std::max_align_t) std::array<std::byte, kVarDataLength> var{};
+    alignas(std::max_align_t) std::array<std::byte, kVarPayLength> var{};
     Payload pay{};
     size_t len{};
   };
