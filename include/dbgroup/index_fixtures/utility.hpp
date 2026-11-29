@@ -90,6 +90,9 @@ constexpr size_t kVarPayHeaderLen = 2 * sizeof(uint64_t);
 /// @brief A value for indicating broken variable-length payloads.
 constexpr uint64_t kBrokenPayload = std::numeric_limits<uint64_t>::max();
 
+/// @brief The interval of garbage collection [ms] for indexes that can set it.
+constexpr size_t kGCInterval = 10;
+
 constexpr bool kExpectSuccess = true;
 
 constexpr bool kExpectFailed = false;

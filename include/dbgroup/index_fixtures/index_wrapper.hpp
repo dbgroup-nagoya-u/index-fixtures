@@ -20,6 +20,7 @@
 // C++ standard libraries
 #include <array>
 #include <bit>
+#include <concepts>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -128,6 +129,27 @@ class IndexWrapper
     }
   }
 
+  /**
+   * @brief Construct an index for testing.
+   *
+   * @return A constructed index.
+   * @note If an index has a builder with `SetGCInterval`, this function sets
+   * the interval of garbage collection to `kGCInterval`.
+   */
+  static auto
+  MakeIndex()  //
+      -> std::unique_ptr<Index>
+  {
+    constexpr bool kHasGCIntervalBuilder = requires(typename Index::Builder& builder) {
+      { builder.SetGCInterval(kGCInterval).Build() } -> std::convertible_to<std::unique_ptr<Index>>;
+    };
+    if constexpr (kHasGCIntervalBuilder) {
+      return typename Index::Builder{}.SetGCInterval(kGCInterval).Build();
+    } else {
+      return std::make_unique<Index>();
+    }
+  }
+
  public:
   /*##########################################################################*
    * Public constants
@@ -159,7 +181,7 @@ class IndexWrapper
 
   explicit IndexWrapper(  //
       const std::vector<Key>& keys)
-      : index_{std::make_unique<Index>()}
+      : index_{MakeIndex()}
       , keys_{keys}
   {
   }
