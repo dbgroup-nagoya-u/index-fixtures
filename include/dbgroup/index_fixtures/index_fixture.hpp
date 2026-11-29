@@ -891,85 +891,6 @@ class IndexFixture : public ::testing::Test
   }
 
   void
-  VerifyDeleteIfWith(  //
-      const bool keep,
-      const AccessPattern pattern)
-  {
-    if (!IndexWrapper_t::kHasDeleteIf || !IndexWrapper_t::kHasRead) GTEST_SKIP();
-
-    Preprocess(pattern);
-    WriteRecords(MakeIDs(0, kExecNum));
-
-    std::cout << "  [dbgroup] delete if...\n";
-    for (size_t i = 0; !HasFailure() && i < exec_num_; ++i) {
-      const auto id = target_ids_->at(i);
-      const auto& ret = keep ? index_->template DeleteIf<1>(id)  //
-                             : index_->template DeleteIf<2>(id);
-      if (keep) {
-        ASSERT_FALSE(ret) << "[DeleteIf: RC]";
-      } else {
-        ASSERT_EQ(ret, 1U) << "[DeleteIf: returned value]";
-      }
-    }
-
-    VerifyRead(keep, 1);
-    VerifyScanForward(kExecNum, keep, 1);
-    VerifyScanBackward(kExecNum, keep, 1);
-  }
-
-  void
-  VerifyDeleteIfWithNotInsertedKeys()
-  {
-    if (!IndexWrapper_t::kHasDeleteIf) GTEST_SKIP();
-
-    Preprocess();
-    IndexWrapper_t::ResetPredicateCallNum();
-    for (size_t id = 0; !HasFailure() && id < kExecNum; ++id) {
-      ASSERT_FALSE(index_->template DeleteIf<1>(id)) << "[DeleteIf: RC]";
-    }
-    ASSERT_EQ(IndexWrapper_t::GetPredicateCallNum(), 0) << "[DeleteIf: predicate calls]";
-  }
-
-  void
-  VerifyDeleteIfWithMixedRecords(  //
-      const AccessPattern pattern)
-  {
-    if (!IndexWrapper_t::kHasDeleteIf || !IndexWrapper_t::kHasRead) GTEST_SKIP();
-
-    Preprocess(pattern);
-    const auto& kept_ids = MakeIDs(0, kExecNum, 2);
-    WriteRecords(kept_ids, 2);
-    WriteRecords(MakeIDs(1, kExecNum, 2), 1);
-
-    std::cout << "  [dbgroup] delete if...\n";
-    for (size_t i = 0; !HasFailure() && i < exec_num_; ++i) {
-      const auto id = target_ids_->at(i);
-      const auto& ret = index_->template DeleteIf<2>(id);
-      if (id % 2 == 0) {
-        ASSERT_FALSE(ret) << "[DeleteIf: RC]";
-      } else {
-        ASSERT_EQ(ret, 1U) << "[DeleteIf: returned value]";
-      }
-    }
-
-    std::cout << "  [dbgroup] read...\n";
-    for (size_t id = 0; !HasFailure() && id < kExecNum; ++id) {
-      const auto& ret = index_->Read(id);
-      if (id % 2 == 0) {
-        ASSERT_EQ(ret, 2U) << "[Read: returned value]";
-      } else {
-        ASSERT_FALSE(ret) << "[Read: RC]";
-      }
-    }
-    if (!CannotScan(kForwardScan)) {
-      VerifyScanRange(kForwardScan, std::nullopt, kClosed, std::nullopt, kClosed, kept_ids, 2);
-    }
-    if (!CannotScan(!kForwardScan)) {
-      VerifyScanRange(!kForwardScan, std::nullopt, kClosed, std::nullopt, kClosed, kept_ids, 2);
-    }
-  }
-
-  void
   VerifyBulkloadWith(  //
       const WriteOperation write_ops,
       const AccessPattern pattern)
@@ -1533,60 +1454,6 @@ TYPED_TEST_P(IndexFixture, RandomDeleteWithDeletedKeysFail)
 }
 
 /*----------------------------------------------------------------------------*
- * Conditional delete operation
- *----------------------------------------------------------------------------*/
-
-TYPED_TEST_P(IndexFixture, SequentialDeleteIfWithKeptRecordsFail)
-{
-  TestFixture::VerifyDeleteIfWith(kKeepRecords, kSequential);
-}
-
-TYPED_TEST_P(IndexFixture, SequentialDeleteIfWithNotKeptRecordsSucceed)
-{
-  TestFixture::VerifyDeleteIfWith(!kKeepRecords, kSequential);
-}
-
-TYPED_TEST_P(IndexFixture, SequentialDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes)
-{
-  TestFixture::VerifyDeleteIfWithMixedRecords(kSequential);
-}
-
-TYPED_TEST_P(IndexFixture, ReverseDeleteIfWithKeptRecordsFail)
-{
-  TestFixture::VerifyDeleteIfWith(kKeepRecords, kReverse);
-}
-
-TYPED_TEST_P(IndexFixture, ReverseDeleteIfWithNotKeptRecordsSucceed)
-{
-  TestFixture::VerifyDeleteIfWith(!kKeepRecords, kReverse);
-}
-
-TYPED_TEST_P(IndexFixture, ReverseDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes)
-{
-  TestFixture::VerifyDeleteIfWithMixedRecords(kReverse);
-}
-
-TYPED_TEST_P(IndexFixture, RandomDeleteIfWithKeptRecordsFail)
-{
-  TestFixture::VerifyDeleteIfWith(kKeepRecords, kRandom);
-}
-
-TYPED_TEST_P(IndexFixture, RandomDeleteIfWithNotKeptRecordsSucceed)
-{
-  TestFixture::VerifyDeleteIfWith(!kKeepRecords, kRandom);
-}
-
-TYPED_TEST_P(IndexFixture, RandomDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes)
-{
-  TestFixture::VerifyDeleteIfWithMixedRecords(kRandom);
-}
-
-TYPED_TEST_P(IndexFixture, DeleteIfWithNotInsertedKeysFail)
-{
-  TestFixture::VerifyDeleteIfWithNotInsertedKeys();
-}
-
-/*----------------------------------------------------------------------------*
  * Bulkload operation
  *----------------------------------------------------------------------------*/
 
@@ -1746,16 +1613,6 @@ REGISTER_TYPED_TEST_SUITE_P(  //
     RandomDeleteWithDuplicateKeysSucceed,
     RandomDeleteWithNotInsertedKeysFail,
     RandomDeleteWithDeletedKeysFail,
-    SequentialDeleteIfWithKeptRecordsFail,
-    SequentialDeleteIfWithNotKeptRecordsSucceed,
-    SequentialDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes,
-    ReverseDeleteIfWithKeptRecordsFail,
-    ReverseDeleteIfWithNotKeptRecordsSucceed,
-    ReverseDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes,
-    RandomDeleteIfWithKeptRecordsFail,
-    RandomDeleteIfWithNotKeptRecordsSucceed,
-    RandomDeleteIfWithMixedRecordsDeleteOnlyNotKeptOnes,
-    DeleteIfWithNotInsertedKeysFail,
     BulkloadWithoutAdditionalWriteOperations,
     BulkloadWithSequentialWrite,
     BulkloadWithSequentialInsert,

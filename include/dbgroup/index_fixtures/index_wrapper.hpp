@@ -19,7 +19,6 @@
 
 // C++ standard libraries
 #include <array>
-#include <atomic>
 #include <bit>
 #include <cstddef>
 #include <memory>
@@ -129,28 +128,6 @@ class IndexWrapper
     }
   }
 
-  /**
-   * @tparam kVal A payload value for keeping records.
-   * @param pay A payload.
-   * @param pay_len The length of a payload.
-   * @retval true If a given payload has `kVal`.
-   * @retval false Otherwise.
-   */
-  template <uint32_t kVal>
-  static auto
-  KeepIfValueIs(  //
-      const WOPtr<Payload>* pay,
-      [[maybe_unused]] const size_t pay_len)  //
-      -> bool
-  {
-    pred_call_num.fetch_add(1, kRelaxed);
-    if constexpr (IsVarLenData<Payload>()) {
-      return DecodeVarPayload(reinterpret_cast<const std::byte*>(pay), pay_len) == kVal;
-    } else {
-      return static_cast<uint32_t>(*pay) == kVal;
-    }
-  }
-
  public:
   /*##########################################################################*
    * Public constants
@@ -173,8 +150,6 @@ class IndexWrapper
 
   static constexpr bool kHasDelete =
       HasDeleteWithBuf<Index, Key, Payload>() || HasDelete<Index, Key, Payload>();
-
-  static constexpr bool kHasDeleteIf = HasDeleteIfWithBuf<Index, Key, Payload>();
 
   /*##########################################################################*
    * Constructors
@@ -445,55 +420,6 @@ class IndexWrapper
     return ret;
   }
 
-  /**
-   * @brief Delete a record unless its payload has a given value.
-   *
-   * @tparam kKeepVal A payload value for keeping records.
-   * @param key_id The ID of a target key.
-   * @return The deleted value if a record is deleted.
-   */
-  template <uint32_t kKeepVal>
-  auto
-  DeleteIf(                                  //
-      [[maybe_unused]] const size_t key_id)  //
-      -> std::optional<Value>
-  {
-    std::optional<Value> ret;
-    if constexpr (kHasDeleteIf) {
-      EXPECT_NO_THROW({
-        const auto& key = keys_.at(key_id);
-        typename Index::PayloadBuf out;
-        if (index_->Delete(key, GetLength(key), &out, &KeepIfValueIs<kKeepVal>)) {
-          ret = GetValue(out);
-        }
-      }) << "[DeleteIf: runtime error]";
-    } else {
-      throw std::runtime_error{"The conditional delete operation is not implemented."};
-    }
-    return ret;
-  }
-
-  /**
-   * @return The number of calls of predicates given to `DeleteIf`.
-   */
-  [[nodiscard]]
-  static auto
-  GetPredicateCallNum() noexcept  //
-      -> size_t
-  {
-    return pred_call_num.load(kRelaxed);
-  }
-
-  /**
-   * @brief Reset the number of calls of predicates given to `DeleteIf`.
-   *
-   */
-  static void
-  ResetPredicateCallNum() noexcept
-  {
-    pred_call_num.store(0, kRelaxed);
-  }
-
   void
   Bulkload(  //
       [[maybe_unused]] const uint32_t val = 1)
@@ -527,9 +453,6 @@ class IndexWrapper
 
   /// @brief Actual keys.
   const std::vector<Key>& keys_{};
-
-  /// @brief The number of calls of predicates given to `DeleteIf`.
-  inline static std::atomic_size_t pred_call_num{};
 };
 
 }  // namespace dbgroup::index::test

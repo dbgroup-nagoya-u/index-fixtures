@@ -104,8 +104,6 @@ constexpr bool kWithDelete = true;
 
 constexpr bool kForwardScan = true;
 
-constexpr bool kKeepRecords = true;
-
 #ifdef DBGROUP_TEST_DISABLE_RECORD_MERGING
 constexpr bool kDisableRecordMerging = true;
 #else
