@@ -84,13 +84,17 @@
   "cSpell.words": [
     "Bulkload",
     "DBGROUP",
+    "endforeach",
     "endfunction",
+    "fsanitize",
     "googletest",
     "GTEST",
     "malloc",
     "MIMALLOC",
+    "setarch",
     "STREQ",
     "STREQUAL",
+    "TSAN",
     "VARLEN",
     "Wextra"
   ],

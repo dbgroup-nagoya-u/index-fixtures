@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION "3.11")
+cmake_minimum_required(VERSION "3.13")
 
 # decline in-source build
 if("${CMAKE_SOURCE_DIR}" STREQUAL "${CMAKE_BINARY_DIR}")
@@ -86,6 +86,66 @@ if(NOT TARGET dbgroup::${PROJECT_NAME})
     "0" CACHE STRING
     "The ID of this server in a cluster (for distributed indexes)."
   )
+
+  set(
+    DBGROUP_TEST_SANITIZER
+    "none" CACHE STRING
+    "Sanitizers for unit tests and their dependencies (none, thread, or address)."
+  )
+  set_property(CACHE DBGROUP_TEST_SANITIZER PROPERTY STRINGS none thread address)
+
+  #----------------------------------------------------------------------------#
+  # Configurations: sanitizers
+  #----------------------------------------------------------------------------#
+
+  if(DBGROUP_TEST_SANITIZER STREQUAL "thread")
+    set(DBGROUP_SANITIZER_FLAGS -fsanitize=thread)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+      message(WARNING
+        "[${PROJECT_NAME}] GCC's ThreadSanitizer may abort with \"unexpected memory mapping\" "
+        "under address space layout randomization. Use Clang 18 or later, or run "
+        "tests via \"setarch $(uname -m) -R\".")
+    endif()
+  elseif(DBGROUP_TEST_SANITIZER STREQUAL "address")
+    # make UBSan errors fail unit tests
+    set(DBGROUP_SANITIZER_FLAGS
+      -fsanitize=address,undefined
+      -fno-sanitize-recover=undefined
+      -fno-omit-frame-pointer
+    )
+  elseif(NOT DBGROUP_TEST_SANITIZER STREQUAL "none")
+    message(FATAL_ERROR
+      "[${PROJECT_NAME}] DBGROUP_TEST_SANITIZER must be none, thread, or address.")
+  endif()
+
+  if(DBGROUP_SANITIZER_FLAGS)
+    if(DBGROUP_TEST_OVERRIDE_MIMALLOC)
+      message(FATAL_ERROR
+        "[${PROJECT_NAME}] Sanitizers cannot be used with DBGROUP_TEST_OVERRIDE_MIMALLOC.")
+    endif()
+    message(STATUS "[${PROJECT_NAME}] use sanitizers: ${DBGROUP_SANITIZER_FLAGS}")
+
+    # instrument libraries fetched below
+    add_compile_options(${DBGROUP_SANITIZER_FLAGS})
+
+    # instrument libraries built in parent directories (e.g., by tested indexes)
+    foreach(DBGROUP_DEP_TARGET cpp_utility memory_manager ${DBGROUP_TEST_SANITIZER_TARGETS})
+      if(TARGET ${DBGROUP_DEP_TARGET})
+        target_compile_options(${DBGROUP_DEP_TARGET} PRIVATE ${DBGROUP_SANITIZER_FLAGS})
+      endif()
+    endforeach()
+  endif()
+
+  if(DBGROUP_TEST_TSAN_SUPPRESSIONS AND DBGROUP_TEST_SANITIZER STREQUAL "thread")
+    if(NOT IS_ABSOLUTE "${DBGROUP_TEST_TSAN_SUPPRESSIONS}"
+        OR NOT EXISTS "${DBGROUP_TEST_TSAN_SUPPRESSIONS}")
+      message(FATAL_ERROR
+        "[${PROJECT_NAME}] DBGROUP_TEST_TSAN_SUPPRESSIONS must be the absolute path "
+        "of an existing file: ${DBGROUP_TEST_TSAN_SUPPRESSIONS}")
+    endif()
+    message(STATUS
+      "[${PROJECT_NAME}] use ThreadSanitizer suppressions: ${DBGROUP_TEST_TSAN_SUPPRESSIONS}")
+  endif()
 
   #----------------------------------------------------------------------------#
   # Configurations: external libraries
@@ -184,6 +244,22 @@ if(NOT TARGET dbgroup::${PROJECT_NAME})
     GTest::gtest_main
     $<$<BOOL:${DBGROUP_TEST_OVERRIDE_MIMALLOC}>:mimalloc-static>
   )
+
+  if(DBGROUP_SANITIZER_FLAGS)
+    # instrument unit tests (and header-only indexes) linking this library
+    target_compile_options(${PROJECT_NAME} INTERFACE ${DBGROUP_SANITIZER_FLAGS})
+    target_link_options(${PROJECT_NAME} INTERFACE ${DBGROUP_SANITIZER_FLAGS})
+  endif()
+
+  if(DBGROUP_TEST_TSAN_SUPPRESSIONS AND DBGROUP_TEST_SANITIZER STREQUAL "thread")
+    # embed the suppression file into default ThreadSanitizer options
+    target_sources(${PROJECT_NAME} INTERFACE
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/tsan_default_options.cpp"
+    )
+    target_compile_definitions(${PROJECT_NAME} INTERFACE
+      DBGROUP_TEST_TSAN_SUPPRESSIONS="${DBGROUP_TEST_TSAN_SUPPRESSIONS}"
+    )
+  endif()
 
   #----------------------------------------------------------------------------#
   # Build unit tests

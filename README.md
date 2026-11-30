@@ -13,6 +13,10 @@ This repository is a collection of fixtures for testing index implementations.
 - `DBGROUP_TEST_MAX_VARLEN_PAYLOAD_SIZE`: The expected maximum size of a variable-length payload (default `32`).
 - `DBGROUP_TEST_RANDOM_SEED`: A fixed seed value to reproduce unit tests (default `0`).
 - `DBGROUP_TEST_OVERRIDE_MIMALLOC`: Override entire memory allocation with mimalloc (default `OFF`).
+- `DBGROUP_TEST_SANITIZER`: Build unit tests and their dependencies with sanitizers (default `none`).
+    - `thread`: Use ThreadSanitizer. Use Clang 18 or later; GCC's ThreadSanitizer may abort under address space layout randomization unless tests run via `setarch $(uname -m) -R`.
+    - `address`: Use AddressSanitizer and UndefinedBehaviorSanitizer.
+    - Sanitizers cannot be used with `DBGROUP_TEST_OVERRIDE_MIMALLOC`.
 
 ### Additional Build Options for Distributed Indexes
 
@@ -49,3 +53,14 @@ INSTANTIATE_TYPED_TEST_SUITE_P(YourIndex, IndexFixture, TestTargets);
 ```
 
 Use `index_fixture_multi_thread.hpp` and `IndexMultiThreadFixture` for multi-threaded tests. The names of tests have a given prefix (e.g., `YourIndex/IndexFixture/0.ReadWithEmptyIndexFail`). Tests are skipped if your index does not provide the APIs used in them. See the `test` directory for sample files.
+
+### Sanitizers
+
+If `DBGROUP_TEST_SANITIZER` is set, unit tests linking `dbgroup::index_fixtures` are built with the sanitizers. This library also instruments GoogleTest and our libraries (`dbgroup::cpp_utility` and `dbgroup::memory_manager`) if they are built from sources. To instrument other libraries built in your project, set their target names to `DBGROUP_TEST_SANITIZER_TARGETS` before adding this library.
+
+If your index has races by design (e.g., optimistic reads with sequence locks), set the absolute path of a suppression file to `DBGROUP_TEST_TSAN_SUPPRESSIONS` before adding this library. The file is embedded into the default options of ThreadSanitizer, and so you do not need to set `TSAN_OPTIONS` when running tests.
+
+```cmake
+set(DBGROUP_TEST_TSAN_SUPPRESSIONS "${CMAKE_CURRENT_SOURCE_DIR}/tsan.supp")
+FetchContent_MakeAvailable(index_fixtures)
+```
